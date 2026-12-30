@@ -2,6 +2,20 @@
 
 এই অ্যাপটি এখন **GitHub থেকে Android (`.apk` / `.aab`) বানানো এবং Google AdMob যুক্ত করার জন্য সম্পূর্ণ প্রস্তুত**।
 
+## দ্রুত উপায় (কম্পিউটার বা Android Studio ছাড়াই — সরাসরি ফোন থেকে `.apk`)
+
+1. AI Studio থেকে আপডেট হওয়া কোড আপনার GitHub রিপোজিটরিতে পুশ করুন (এতে `.github/workflows/android-apk.yml` যুক্ত আছে)।
+2. GitHub-এ আপনার রিপোজিটরিতে গিয়ে **`Actions`** ট্যাবে যান।
+3. **`Build Android APK`** সিলেক্ট করুন (অটো চালু না হলে **`Run workflow`** চাপুন)।
+4. ৩–৫ মিনিট অপেক্ষা করুন; সবুজ টিক (✓) উঠলে বিল্ডটিতে ট্যাপ করে নিচে **Artifacts → `BoyoshKhata-Android-APK`** থেকে ZIP ডাউনলোড করুন।
+5. ZIP আনজিপ করে **`BoyoshKhata-AgeCalculator.apk`** ফাইলটি ফোনে ইনস্টল করুন।
+
+> পরে AdMob চালু করতে চাইলে GitHub Settings → **Secrets and variables → Actions**-এ Variable হিসেবে `VITE_ADMOB_ENABLED=true` এবং Secret হিসেবে `ADMOB_APP_ID`, `VITE_ADMOB_BANNER_ID`, `VITE_ADMOB_INTERSTITIAL_ID` যোগ করে আবার **`Run workflow`** দিন।
+
+---
+
+## বিকল্প উপায়: কম্পিউটার ও Android Studio ব্যবহার করে (Play Store `.aab`-এর জন্য)
+
 ## ধাপ ১: GitHub থেকে কম্পিউটারে নামানো
 ```bash
 git clone <YOUR_GITHUB_REPO_URL>
