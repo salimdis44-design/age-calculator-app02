@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0A3154"/>
+      <stop offset="55%" stop-color="#0D3E6A"/>
+      <stop offset="100%" stop-color="#082640"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <!-- Outer accent ring -->
+  <circle cx="256" cy="256" r="190" fill="none" stroke="rgba(186,230,253,0.22)" stroke-width="10"/>
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#7DD3FC" stroke-width="12" stroke-linecap="round" stroke-dasharray="895 1194" transform="rotate(-90 256 256)"/>
+  <!-- Calendar body -->
+  <rect x="136" y="158" width="240" height="214" rx="40" fill="#FFFFFF"/>
+  <path d="M136 198C136 175.9 153.9 158 176 158H336C358.1 158 376 175.9 376 198V224H136V198Z" fill="#145085"/>
+  <!-- Binding pins -->
+  <rect x="196" y="128" width="24" height="54" rx="12" fill="#7DD3FC"/>
+  <rect x="292" y="128" width="24" height="54" rx="12" fill="#7DD3FC"/>
+  <!-- Clock inside calendar -->
+  <circle cx="256" cy="296" r="48" fill="none" stroke="#0D3E6A" stroke-width="12"/>
+  <path d="M256 269V296L276 308" fill="none" stroke="#0D3E6A" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

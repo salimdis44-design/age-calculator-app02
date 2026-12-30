@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0d3e6a" />
+    <title>Privacy Policy — বয়স ক্যালকুলেটর (Age Calculator)</title>
+    <meta
+      name="description"
+      content="Privacy Policy for Age Calculator (বয়স ক্যালকুলেটর / বয়স খাতা)."
+    />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --navy-900: #0a3154;
+        --navy-800: #0d3e6a;
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Hind Siliguri", "Outfit", system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.7;
+      }
+      header {
+        background: linear-gradient(180deg, var(--navy-900), var(--navy-800));
+        color: #ffffff;
+        padding: 1.25rem 1.25rem 2.25rem;
+        border-bottom-left-radius: 50% 20px;
+        border-bottom-right-radius: 50% 20px;
+      }
+      .header-inner {
+        max-width: 820px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 1.125rem;
+        color: #ffffff;
+        text-decoration: none;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .lang-btn {
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 999px;
+        padding: 0.4rem 0.9rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .lang-btn:hover {
+        background: rgba(255, 255, 255, 0.26);
+      }
+      .hero {
+        max-width: 820px;
+        margin: 1.25rem auto 0;
+        text-align: center;
+      }
+      .hero h1 {
+        margin: 0;
+        font-size: clamp(1.6rem, 3vw, 2.15rem);
+        font-weight: 700;
+      }
+      .hero p {
+        margin: 0.35rem 0 0;
+        font-size: 0.92rem;
+        color: #bae6fd;
+      }
+      main {
+        max-width: 820px;
+        margin: 1.5rem auto 3rem;
+        padding: 0 1rem;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.75rem;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      }
+      h2 {
+        font-size: 1.15rem;
+        color: var(--navy-900);
+        margin: 1.5rem 0 0.5rem;
+        padding-bottom: 0.35rem;
+        border-bottom: 1px solid var(--border);
+      }
+      h2:first-of-type {
+        margin-top: 0;
+      }
+      p {
+        margin: 0.5rem 0;
+        color: #334155;
+        font-size: 0.96rem;
+      }
+      ul {
+        margin: 0.5rem 0;
+        padding-left: 1.25rem;
+        color: #334155;
+        font-size: 0.96rem;
+      }
+      li {
+        margin: 0.3rem 0;
+      }
+      a.inline-link {
+        color: var(--navy-800);
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .back-wrap {
+        margin-top: 1.75rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+      .btn-home {
+        display: inline-block;
+        background: var(--navy-800);
+        color: #ffffff;
+        text-decoration: none;
+        padding: 0.55rem 1.15rem;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.875rem;
+      }
+      .btn-home:hover {
+        background: var(--navy-900);
+      }
+      [data-lang="en"] {
+        display: none;
+      }
+      body.en [data-lang="bn"] {
+        display: none;
+      }
+      body.en [data-lang="en"] {
+        display: block;
+      }
+      body.en span[data-lang="en"] {
+        display: inline;
+      }
+      span[data-lang="en"] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <a href="/" class="brand">
+          <span data-lang="bn">বয়স ক্যালকুলেটর</span>
+          <span data-lang="en">Age Calculator</span>
+        </a>
+        <div class="actions">
+          <button type="button" class="lang-btn" id="toggleLang">English</button>
+        </div>
+      </div>
+      <div class="hero">
+        <h1>
+          <span data-lang="bn">গোপনীয়তা নীতি (Privacy Policy)</span>
+          <span data-lang="en">Privacy Policy</span>
+        </h1>
+        <p>
+          <span data-lang="bn">সর্বশেষ হালনাগাদ: ৩০ ডিসেম্বর, ২০২৬</span>
+          <span data-lang="en">Last updated: December 30, 2026</span>
+        </p>
+      </div>
+    </header>
+
+    <main>
+      <article class="card">
+        <!-- BENGALI -->
+        <div data-lang="bn">
+          <h2>১. পরিচিতি</h2>
+          <p>
+            <strong>বয়স ক্যালকুলেটর (বয়স খাতা)</strong> ব্যবহার করার জন্য ধন্যবাদ। আপনার গোপনীয়তা রক্ষা করা আমাদের সর্বোচ্চ অগ্রাধিকার। এই গোপনীয়তা নীতিতে সহজভাবে ব্যাখ্যা করা হয়েছে যে অ্যাপটি কীভাবে আপনার তথ্য ব্যবহার করে এবং সংরক্ষণ করে।
+          </p>
+
+          <h2>২. আমরা কোন ব্যক্তিগত তথ্য সংগ্রহ করি না</h2>
+          <p>
+            এই অ্যাপ ব্যবহার করার জন্য কোনো অ্যাকাউন্ট তৈরি বা লগইন করার প্রয়োজন নেই। আপনার নাম, জন্ম তারিখ, ফোন নম্বর, ইমেইল, নোট বা বয়সের কোনো হিসাব আমরা আমাদের নিজস্ব কোনো সার্ভারে সংগ্রহ, সংরক্ষণ, বিক্রি বা শেয়ার করি না।
+          </p>
+
+          <h2>৩. ডিভাইসে তথ্য সংরক্ষণ (Local Storage)</h2>
+          <p>
+            আপনার নির্বাচিত ভাষা, সর্বশেষ ব্যবহৃত জন্ম তারিখ এবং <strong>“আমার তারিখ”</strong> তালিকায় যোগ করা জন্মদিনগুলো শুধুমাত্র আপনার নিজের ডিভাইসের ব্রাউজার মেমোরিতে (<code>localStorage</code>) নিরাপদে সংরক্ষিত থাকে।
+          </p>
+          <ul>
+            <li>অ্যাপটি অফলাইনেও কাজ করার জন্য প্রয়োজনীয় ফাইল ডিভাইসে ক্যাশ করে রাখে (Service Worker)।</li>
+            <li>আপনি চাইলে যেকোনো সময় ব্যাকআপ (Export) ডাউনলোড বা রিস্টোর (Import) করতে পারবেন।</li>
+          </ul>
+
+          <h2>৪. ডিভাইস অনুমতি (Permissions)</h2>
+          <p>
+            অ্যাপটি আপনার ফোনের ক্যামেরা, মাইক্রোফোন, কন্টাক্ট লিস্ট, এসএমএস বা জিপিএস লোকেশনের কোনো অনুমতি চায় না।
+          </p>
+
+          <h2>৫. তৃতীয় পক্ষের সেবা (Third-Party Services)</h2>
+          <p>অ্যাপের দুটি সাধারণ ফিচারের জন্য ইন্টারনেট থাকলে নিচের পাবলিক সেবাগুলো ব্যবহৃত হতে পারে:</p>
+          <ul>
+            <li>
+              <strong>Wikipedia Public API:</strong> “বিখ্যাত জন্মদিন” ট্যাবে নির্বাচিত মাস ও দিনের ঐতিহাসিক ও বিখ্যাত ব্যক্তিদের তালিকা দেখানোর জন্য শুধু মাস ও দিন পাঠানো হয়। আপনার নাম বা জন্ম সাল কখনোই পাঠানো হয় না।
+            </li>
+            <li>
+              <strong>Google Fonts:</strong> পরিষ্কার বাংলা ও ইংরেজি ফন্ট (Hind Siliguri ও Outfit) লোড করার জন্য ব্যবহৃত হয়।
+            </li>
+            <li>
+              <strong>Google AdMob (শুধুমাত্র মোবাইল স্টোর ভার্সনে প্রযোজ্য):</strong> Android/iOS অ্যাপ স্টোর সংস্করণে বিজ্ঞাপন চালু থাকলে Google AdMob বিজ্ঞাপন দেখানোর জন্য ডিভাইসের Advertising ID বা কুকিজ ব্যবহার করতে পারে। আপনি ফোনের সেটিংস থেকে ব্যক্তিগতকৃত বিজ্ঞাপন (personalized ads) বন্ধ করতে পারবেন।
+            </li>
+          </ul>
+          <p>
+            অ্যাপের ভেতর কোনো উইকিপিডিয়া লিংকে ক্লিক করলে আপনি বাহ্যিক ওয়েবসাইটে যাবেন, যার নিজস্ব গোপনীয়তা নীতি প্রযোজ্য হবে।
+          </p>
+
+          <h2>৬. শিশুদের গোপনীয়তা</h2>
+          <p>
+            এই অ্যাপটি সব বয়সের ব্যবহারকারীর জন্য নিরাপদ এবং আমরা জেনেশুনে শিশুদের কোনো ব্যক্তিগত তথ্য সংগ্রহ করি না।
+          </p>
+
+          <h2>৭. তথ্য মুছে ফেলা (Data Deletion)</h2>
+          <p>
+            আপনি “আমার তারিখ” থেকে যেকোনো সংরক্ষিত জন্মদিন এক ট্যাপে মুছে ফেলতে পারেন। এছাড়া ফোনের ব্রাউজার বা অ্যাপ ডেটা ক্লিয়ার করলে আপনার ডিভাইসে সংরক্ষিত সব তথ্য স্থায়ীভাবে মুছে যাবে।
+          </p>
+
+          <h2>৮. নীতিমালার পরিবর্তন ও যোগাযোগ</h2>
+          <p>
+            ভবিষ্যতে নতুন কোনো ফিচার যুক্ত হলে এই গোপনীয়তা নীতি হালনাগাদ করা হতে পারে এবং পরিবর্তিত তারিখ উপরে উল্লেখ থাকবে। কোনো প্রশ্ন বা পরামর্শ থাকলে যোগাযোগ করুন:
+          </p>
+          <p>
+            ইমেইল:
+            <a class="inline-link" href="mailto:salimdis44@gmail.com">salimdis44@gmail.com</a>
+          </p>
+        </div>
+
+        <!-- ENGLISH -->
+        <div data-lang="en">
+          <h2>1. Introduction</h2>
+          <p>
+            Thank you for using <strong>Age Calculator (Boyosh Khata)</strong>. Your privacy is important to us. This Privacy Policy explains clearly how our application handles your information.
+          </p>
+
+          <h2>2. No Personal Data Collection</h2>
+          <p>
+            You do not need to create an account or sign in to use this app. We do not collect, transmit, store, sell, or share your name, date of birth, phone number, email, notes, or calculation history on our servers.
+          </p>
+
+          <h2>3. Local Storage on Your Device</h2>
+          <p>
+            Your language preference, last entered birth date, and saved entries in <strong>My Dates</strong> are stored strictly on your own device using local browser storage (<code>localStorage</code>).
+          </p>
+          <ul>
+            <li>A Service Worker caches app files on your device so core calculators work offline.</li>
+            <li>You can export or import your saved birthdays as a JSON backup at any time.</li>
+          </ul>
+
+          <h2>4. Device Permissions</h2>
+          <p>
+            This app does not request access to your camera, microphone, contacts, SMS, or precise GPS location.
+          </p>
+
+          <h2>5. Third-Party Services</h2>
+          <p>When online, the app may interact with two public services:</p>
+          <ul>
+            <li>
+              <strong>Wikipedia Public REST API:</strong> Used in the Famous Birthdays section to display historical and celebrity births for the selected month and day. Only the month and day are requested—never your name or birth year.
+            </li>
+            <li>
+              <strong>Google Fonts:</strong> Used to load the Hind Siliguri and Outfit typefaces for clear Bengali and English typography.
+            </li>
+            <li>
+              <strong>Google AdMob (Native App Store Version Only):</strong> If ads are enabled in the Android/iOS store release, Google AdMob may use device Advertising ID or cookies in accordance with Google's Privacy Policy. Users can opt out of personalized ads from their device settings.
+            </li>
+          </ul>
+          <p>
+            External links (such as Wikipedia articles) are governed by the privacy policies of those respective websites.
+          </p>
+
+          <h2>6. Children's Privacy</h2>
+          <p>
+            Age Calculator is suitable for all ages and does not knowingly collect any personal information from children.
+          </p>
+
+          <h2>7. Data Deletion</h2>
+          <p>
+            You can delete individual saved dates inside the <strong>My Dates</strong> tab at any time. Clearing the app or browser storage removes all locally stored information permanently.
+          </p>
+
+          <h2>8. Updates &amp; Contact</h2>
+          <p>
+            We may update this Privacy Policy if new features are added, and the “Last updated” date above will reflect any changes. If you have questions or concerns, please contact:
+          </p>
+          <p>
+            Email:
+            <a class="inline-link" href="mailto:salimdis44@gmail.com">salimdis44@gmail.com</a>
+          </p>
+        </div>
+
+        <div class="back-wrap">
+          <span>
+            <span data-lang="bn">© ২০২৬ বয়স ক্যালকুলেটর (বয়স খাতা)</span>
+            <span data-lang="en">© 2026 Age Calculator (Boyosh Khata)</span>
+          </span>
+          <a href="/" class="btn-home">
+            <span data-lang="bn">অ্যাপে ফিরে যান</span>
+            <span data-lang="en">Back to App</span>
+          </a>
+        </div>
+      </article>
+    </main>
+
+    <script>
+      (function () {
+        var btn = document.getElementById('toggleLang');
+        var body = document.body;
+
+        function setLang(lang) {
+          if (lang === 'en') {
+            body.classList.add('en');
+            document.documentElement.lang = 'en';
+            btn.textContent = 'বাংলা';
+          } else {
+            body.classList.remove('en');
+            document.documentElement.lang = 'bn';
+            btn.textContent = 'English';
+          }
+        }
+
+        try {
+          var saved = JSON.parse(localStorage.getItem('boyosh_khata_lang') || '"bn"');
+          setLang(saved === 'en' ? 'en' : 'bn');
+        } catch (e) {
+          setLang('bn');
+        }
+
+        btn.addEventListener('click', function () {
+          var next = body.classList.contains('en') ? 'bn' : 'en';
+          setLang(next);
+        });
+      })();
+    </script>
+  </body>
+</html>

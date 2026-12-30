@@ -1,0 +1,228 @@
+import { AgeResult, Lang } from '../types';
+import { formatDisplayDate, formatNumber, getWeekdayName, toLocalDigits } from './i18n';
+
+export function buildAgeShareText(
+  result: AgeResult,
+  lang: Lang,
+  personName?: string
+): string {
+  const nameLine = personName?.trim()
+    ? lang === 'bn'
+      ? `নাম: ${personName.trim()}\n`
+      : `Name: ${personName.trim()}\n`
+    : '';
+
+  if (lang === 'bn') {
+    return `${nameLine}জন্ম তারিখ: ${formatDisplayDate(result.dob, 'bn')} (${getWeekdayName(result.birthDayOfWeek, 'bn')})
+হিসাবের তারিখ: ${formatDisplayDate(result.asOf, 'bn')}
+
+বর্তমান বয়স: ${toLocalDigits(result.ymd.years, 'bn')} বছর, ${toLocalDigits(result.ymd.months, 'bn')} মাস, ${toLocalDigits(result.ymd.days, 'bn')} দিন
+মোট দিন: ${formatNumber(result.totalDays, 'bn')} দিন
+পরবর্তী জন্মদিন: ${formatDisplayDate(result.nextBirthday.date, 'bn')} (${
+      result.nextBirthday.isToday
+        ? 'আজই জন্মদিন!'
+        : `${toLocalDigits(result.nextBirthday.daysRemaining, 'bn')} দিন বাকি`
+    })
+বাংলা তারিখ: ${toLocalDigits(result.banglaDob.day, 'bn')} ${result.banglaDob.monthNameBn} ${toLocalDigits(result.banglaDob.year, 'bn')}
+— বয়স খাতা`;
+  }
+
+  return `${nameLine}Date of Birth: ${formatDisplayDate(result.dob, 'en')} (${getWeekdayName(result.birthDayOfWeek, 'en')})
+As of: ${formatDisplayDate(result.asOf, 'en')}
+
+Exact Age: ${result.ymd.years} years, ${result.ymd.months} months, ${result.ymd.days} days
+Total Days: ${formatNumber(result.totalDays, 'en')} days
+Next Birthday: ${formatDisplayDate(result.nextBirthday.date, 'en')} (${
+    result.nextBirthday.isToday ? 'Today!' : `${result.nextBirthday.daysRemaining} days left`
+  })
+Bangla Date: ${result.banglaDob.day} ${result.banglaDob.monthNameEn} ${result.banglaDob.year}
+— Boyosh Khata`;
+}
+
+/** Generate a clean, high-resolution downloadable PNG summary card */
+export function downloadAgeCardPng(
+  result: AgeResult,
+  lang: Lang,
+  personName?: string
+): void {
+  const width = 960;
+  const height = 560;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Clean crisp deep navy background matching app theme
+  ctx.fillStyle = '#0A3154';
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle geometric sky accent strip along top edge
+  ctx.fillStyle = '#38BDF8';
+  ctx.fillRect(0, 0, width, 10);
+
+  // Subtle inner card surface
+  ctx.fillStyle = '#0D3E6A';
+  roundRect(ctx, 48, 48, width - 96, height - 96, 20);
+  ctx.fill();
+
+  const fontStack = '"Hind Siliguri", "Outfit", system-ui, sans-serif';
+
+  // Brand mark
+  ctx.fillStyle = '#BAE6FD';
+  ctx.font = `600 22px ${fontStack}`;
+  ctx.fillText(lang === 'bn' ? 'বয়স খাতা' : 'Boyosh Khata', 92, 108);
+
+  // Name or subtitle
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = `400 20px ${fontStack}`;
+  const headerRight = personName?.trim()
+    ? personName.trim()
+    : lang === 'bn'
+    ? 'নিখুঁত বয়সের হিসাব'
+    : 'Exact Age Summary';
+  ctx.textAlign = 'right';
+  ctx.fillText(headerRight, width - 92, 108);
+  ctx.textAlign = 'left';
+
+  // Hairline divider
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.2)';
+  ctx.fillRect(92, 134, width - 184, 1);
+
+  // Main Y / M / D readout
+  const stats = [
+    {
+      value: toLocalDigits(result.ymd.years, lang),
+      label: lang === 'bn' ? 'বছর' : result.ymd.years === 1 ? 'Year' : 'Years',
+    },
+    {
+      value: toLocalDigits(result.ymd.months, lang),
+      label: lang === 'bn' ? 'মাস' : result.ymd.months === 1 ? 'Month' : 'Months',
+    },
+    {
+      value: toLocalDigits(result.ymd.days, lang),
+      label: lang === 'bn' ? 'দিন' : result.ymd.days === 1 ? 'Day' : 'Days',
+    },
+  ];
+
+  stats.forEach((stat, idx) => {
+    const x = 92 + idx * 268;
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = `700 84px ${fontStack}`;
+    ctx.fillText(stat.value, x, 258);
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = `500 24px ${fontStack}`;
+    ctx.fillText(stat.label, x + 2, 298);
+  });
+
+  // Divider
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.2)';
+  ctx.fillRect(92, 336, width - 184, 1);
+
+  // Bottom details
+  const leftMeta = [
+    {
+      k: lang === 'bn' ? 'জন্ম তারিখ' : 'Date of Birth',
+      v: `${formatDisplayDate(result.dob, lang)} · ${getWeekdayName(result.birthDayOfWeek, lang)}`,
+    },
+    {
+      k: lang === 'bn' ? 'মোট দিন' : 'Total Days Lived',
+      v: `${formatNumber(result.totalDays, lang)} ${lang === 'bn' ? 'দিন' : 'days'}`,
+    },
+  ];
+
+  const rightMeta = [
+    {
+      k: lang === 'bn' ? 'বাংলা তারিখ' : 'Bangla Date',
+      v:
+        lang === 'bn'
+          ? `${toLocalDigits(result.banglaDob.day, 'bn')} ${result.banglaDob.monthNameBn} ${toLocalDigits(result.banglaDob.year, 'bn')}`
+          : `${result.banglaDob.day} ${result.banglaDob.monthNameEn} ${result.banglaDob.year}`,
+    },
+    {
+      k: lang === 'bn' ? 'পরবর্তী জন্মদিন' : 'Next Birthday',
+      v: result.nextBirthday.isToday
+        ? lang === 'bn'
+          ? 'আজই জন্মদিন!'
+          : 'Today!'
+        : `${toLocalDigits(result.nextBirthday.daysRemaining, lang)} ${
+            lang === 'bn' ? 'দিন বাকি' : 'days left'
+          }`,
+    },
+  ];
+
+  leftMeta.forEach((item, idx) => {
+    const y = 386 + idx * 66;
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = `400 18px ${fontStack}`;
+    ctx.fillText(item.k, 92, y);
+    ctx.fillStyle = '#F1F5F9';
+    ctx.font = `600 22px ${fontStack}`;
+    ctx.fillText(item.v, 92, y + 30);
+  });
+
+  rightMeta.forEach((item, idx) => {
+    const y = 386 + idx * 66;
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = `400 18px ${fontStack}`;
+    ctx.fillText(item.k, 520, y);
+    ctx.fillStyle = '#F1F5F9';
+    ctx.font = `600 22px ${fontStack}`;
+    ctx.fillText(item.v, 520, y + 30);
+  });
+
+  const url = canvas.toDataURL('image/png');
+  const link = document.createElement('a');
+  link.download = personName?.trim()
+    ? `boyosh-${personName.trim().toLowerCase().replace(/\s+/g, '-')}.png`
+    : 'boyosh-khata-age-card.png';
+  link.href = url;
+  link.click();
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}

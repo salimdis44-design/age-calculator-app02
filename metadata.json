@@ -1,0 +1,6 @@
+{
+  "name": "বয়স খাতা — Age Calculator",
+  "description": "নিখুঁত বয়স হিসাব, চাকরির বয়সসীমা যাচাই, বয়সের পার্থক্য ও জন্মদিন সংরক্ষণের সহজ বাংলা ও ইংরেজি অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
