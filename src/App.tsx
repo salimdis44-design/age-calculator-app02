@@ -52,9 +52,13 @@ function readStorage<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [lang, setLang] = useState<Lang>(() =>
-    readStorage<Lang>(STORAGE_KEYS.lang, 'bn') === 'en' ? 'en' : 'bn'
-  );
+  const [lang, setLang] = useState<Lang>(() => {
+    const saved = readStorage<Lang | null>(STORAGE_KEYS.lang, null);
+    if (saved === 'bn' || saved === 'en') return saved;
+    const browserLang =
+      typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : '';
+    return browserLang.startsWith('bn') ? 'bn' : 'en';
+  });
   const [theme, setTheme] = useState<ThemeMode>(() =>
     readStorage<ThemeMode>(STORAGE_KEYS.theme, 'light') === 'dark' ? 'dark' : 'light'
   );
@@ -557,7 +561,7 @@ export default function App() {
       >
         <div className="border-t border-slate-200/80 pt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            {t(lang, '© ২০২৬ বয়স ক্যালকুলেটর (বয়স খাতা)', '© 2026 Age Calculator (Boyosh Khata)')}
+            {t(lang, '© ২০২৬ বয়স ক্যালকুলেটর', '© 2026 Age Calculator')}
           </span>
           <div className="flex items-center gap-3">
             <button

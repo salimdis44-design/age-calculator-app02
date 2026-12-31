@@ -23,9 +23,10 @@ interface WorkAndRetirementViewProps {
 }
 
 const WEEKEND_OPTIONS = [
-  { id: 'bd', labelBn: 'শুক্র–শনি (বাংলাদেশ)', labelEn: 'Fri–Sat (BD)', days: [5, 6] },
+  { id: 'intl', labelBn: 'শনি–রবি (বিশ্বব্যাপী)', labelEn: 'Sat–Sun (Global)', days: [6, 0] },
+  { id: 'friSat', labelBn: 'শুক্র–শনি (মধ্যপ্রাচ্য / বিডি)', labelEn: 'Fri–Sat (MENA / BD)', days: [5, 6] },
   { id: 'fri', labelBn: 'শুধু শুক্রবার', labelEn: 'Friday only', days: [5] },
-  { id: 'intl', labelBn: 'শনি–রবি (আন্তর্জাতিক)', labelEn: 'Sat–Sun', days: [6, 0] },
+  { id: 'sun', labelBn: 'শুধু রবিবার', labelEn: 'Sunday only', days: [0] },
 ];
 
 export function WorkAndRetirementView({
@@ -34,9 +35,9 @@ export function WorkAndRetirementView({
 }: WorkAndRetirementViewProps) {
   const todayStr = toDateInputValue(getTodayDate());
 
-  // Retirement / PRL state
+  // Retirement state
   const [retDob, setRetDob] = useState(defaultDob || '1990-01-01');
-  const [retAge, setRetAge] = useState<number>(59);
+  const [retAge, setRetAge] = useState<number>(65);
 
   // Working days state
   const [workStart, setWorkStart] = useState(todayStr);
@@ -45,15 +46,18 @@ export function WorkAndRetirementView({
     d.setDate(d.getDate() + 30);
     return toDateInputValue(d);
   });
-  const [weekendPreset, setWeekendPreset] = useState<string>('bd');
-
-  const retResult = useMemo(
-    () => calcRetirement(retDob, retAge, todayStr),
-    [retDob, retAge, todayStr]
+  const [weekendPreset, setWeekendPreset] = useState<string>(
+    lang === 'bn' ? 'friSat' : 'intl'
   );
 
   const weekendIndices =
-    WEEKEND_OPTIONS.find((w) => w.id === weekendPreset)?.days || [5, 6];
+    WEEKEND_OPTIONS.find((w) => w.id === weekendPreset)?.days || [6, 0];
+
+  const retResult = useMemo(
+    () => calcRetirement(retDob, retAge, todayStr, weekendIndices),
+    [retDob, retAge, todayStr, weekendIndices]
+  );
+
   const workResult = useMemo(
     () => calcWorkingDays(workStart, workEnd, weekendIndices),
     [workStart, workEnd, weekendIndices]
@@ -67,7 +71,7 @@ export function WorkAndRetirementView({
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
             <Briefcase className="w-5 h-5 text-navy-800" />
             <h2 className="text-base sm:text-lg font-semibold text-navy-900">
-              {t(lang, 'অবসর ও পিআরএল (PRL) হিসাব', 'Retirement & PRL Calculator')}
+              {t(lang, 'অবসর ও অবসর-পূর্ব সময় হিসাব', 'Retirement Planner')}
             </h2>
           </div>
 
@@ -90,9 +94,11 @@ export function WorkAndRetirementView({
               </div>
               <div className="flex flex-wrap gap-2 mb-3">
                 {[
-                  { age: 59, bn: '৫৯ বছর (সরকারি)', en: '59 yrs (Govt)' },
-                  { age: 60, bn: '৬০ বছর (বেসরকারি/স্বায়ত্তশাসিত)', en: '60 yrs (General)' },
-                  { age: 65, bn: '৬৫ বছর (বিশ্ববিদ্যালয়/অন্যান্য)', en: '65 yrs (Academic)' },
+                  { age: 59, bn: '৫৯ (সরকারি/SA)', en: '59 (SA / Govt)' },
+                  { age: 60, bn: '৬০ (সাধারণ)', en: '60 (Common)' },
+                  { age: 62, bn: '৬২ (আগাম)', en: '62 (Early)' },
+                  { age: 65, bn: '৬৫ (বৈশ্বিক)', en: '65 (Global)' },
+                  { age: 67, bn: '৬৭ (পূর্ণ/EU·US)', en: '67 (Full EU/US)' },
                 ].map((preset) => (
                   <button
                     key={preset.age}
@@ -133,8 +139,8 @@ export function WorkAndRetirementView({
                   {retResult.isRetired
                     ? t(lang, 'অবসর সম্পন্ন হয়েছে', 'Retirement date passed')
                     : retResult.isInPRL
-                    ? t(lang, 'বর্তমানে পিআরএল (PRL) সময়কাল চলছে', 'Currently in PRL period')
-                    : t(lang, 'পূর্ণ অবসরের তারিখ', 'Full retirement date')}
+                    ? t(lang, 'অবসরের শেষ ১ বছর চলছে (PRL / প্রস্তুতি)', 'Final year before retirement')
+                    : t(lang, 'পূর্ণ অবসরের তারিখ', 'Target retirement date')}
                 </div>
                 <div className="text-2xl sm:text-3xl font-bold mt-1.5 tabular-nums">
                   {formatDisplayDate(retResult.retirementDate, lang)}
@@ -177,7 +183,7 @@ export function WorkAndRetirementView({
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 py-3">
                   <dt className="text-slate-600">
-                    {t(lang, 'সম্ভাব্য পিআরএল শুরু (১ বছর আগে)', 'Estimated PRL start (1 yr before)')}
+                    {t(lang, 'অবসর-পূর্ব সময় / PRL (১ বছর আগে)', 'Pre-retirement window (1 yr before)')}
                   </dt>
                   <dd className="font-semibold text-slate-900 tabular-nums">
                     {formatDisplayDate(retResult.prlStartDate, lang)}
@@ -189,8 +195,8 @@ export function WorkAndRetirementView({
                     <dt className="text-slate-600">
                       {t(
                         lang,
-                        'আনুমানিক বাকি কর্মদিবস (শুক্র–শনি বাদে)',
-                        'Est. working days left (excl. Fri–Sat)'
+                        'আনুমানিক বাকি কর্মদিবস (সাপ্তাহিক ছুটি বাদে)',
+                        'Est. working days left (excl. weekends)'
                       )}
                     </dt>
                     <dd className="font-semibold text-navy-800 tabular-nums">

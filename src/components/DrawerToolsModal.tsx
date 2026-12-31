@@ -25,6 +25,7 @@ import {
   banglaToGregorian,
   calcPregnancyEDD,
   getBanglaMonthLength,
+  getLocalTimeZone,
   getTimeZoneOffsetMinutes,
   gregorianToHijriApprox,
 } from '../utils/extraTools';
@@ -54,10 +55,10 @@ const FAQ_ITEMS = [
     aEn: 'In non-leap years, Feb 29 birthdays safely clamp to Feb 28 for countdowns and upcoming lists. Total days and weeks always include every leap day.',
   },
   {
-    qBn: 'বাংলা ও হিজরি তারিখ কি সরকারি/চাঁদ দেখার সাথে হুবহু মিলবে?',
-    qEn: 'Do Bangla and Hijri dates match Bangladesh exactly?',
-    aBn: 'বাংলা তারিখ বাংলা একাডেমির ২০১৯ সালের সংশোধিত বর্ষপঞ্জি (পহেলা বৈশাখ ১৪ এপ্রিল) অনুযায়ী শতভাগ সঠিক। হিজরি তারিখ উম্মুল কুরা হিসাবের ভিত্তিতে আনুমানিক—বাংলাদেশে চাঁদ দেখার ওপর ভিত্তি করে ±১ দিন পার্থক্য হতে পারে।',
-    aEn: 'Bangla dates strictly follow the revised 2019 Bangla Academy calendar (Pohela Boishakh = April 14). Hijri dates use the Umm al-Qura calculation and may vary ±1 day with local moon sighting.',
+    qBn: 'বাংলা ও হিজরি তারিখ কি স্থানীয় চাঁদ দেখার সাথে হুবহু মিলবে?',
+    qEn: 'How accurate are the Bangla and Hijri calendar dates?',
+    aBn: 'বাংলা তারিখ বাংলা একাডেমির ২০১৯ সালের সংশোধিত বর্ষপঞ্জি (পহেলা বৈশাখ ১৪ এপ্রিল) অনুযায়ী সঠিক। হিজরি তারিখ উম্মুল কুরা হিসাবের ভিত্তিতে আনুমানিক—স্থানীয় চাঁদ দেখার ওপর ভিত্তি করে ±১ দিন পার্থক্য হতে পারে।',
+    aEn: 'Bangla dates follow the revised 2019 Bangla Academy calendar (Pohela Boishakh = April 14). Hijri dates use the Umm al-Qura calculation and may vary ±1 day depending on local moon sighting.',
   },
   {
     qBn: 'জন্মদিন বা ইভেন্টের রিমাইন্ডার কীভাবে কাজ করে?',
@@ -113,8 +114,8 @@ export function DrawerToolsModal({
       Icon: Baby,
     },
     worldTime: {
-      titleBn: 'প্রবাসী সময় (World Time)',
-      titleEn: 'World Time Comparison',
+      titleBn: 'বিশ্ব সময় (World Time)',
+      titleEn: 'World Time',
       Icon: Globe,
     },
     faq: {
@@ -330,7 +331,7 @@ function DateConverterPanel({ lang, todayStr }: { lang: Lang; todayStr: string }
             <p className="text-[11px] text-slate-500 mt-1.5">
               {t(
                 lang,
-                '* চাঁদ দেখার ওপর ভিত্তি করে বাংলাদেশে হিজরি তারিখ ±১ দিন পরিবর্তন হতে পারে।',
+                '* স্থানীয় চাঁদ দেখার ওপর ভিত্তি করে হিজরি তারিখ ±১ দিন পরিবর্তন হতে পারে।',
                 '* Hijri date may vary by ±1 day depending on local moon sighting.'
               )}
             </p>
@@ -616,33 +617,52 @@ function PregnancyEDDPanel({ lang, todayStr }: { lang: Lang; todayStr: string })
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. World Time Comparison (BD & Expat Destinations)                         */
+/* 4. World Time Comparison (Auto-detects device timezone + global hubs)      */
 /* -------------------------------------------------------------------------- */
 function WorldTimePanel({ lang }: { lang: Lang }) {
   const [now, setNow] = useState(() => new Date());
+  const localTz = useMemo(() => getLocalTimeZone(), []);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  const dhakaOffset = getTimeZoneOffsetMinutes(now, 'Asia/Dhaka');
+  const localOffset = getTimeZoneOffsetMinutes(now, localTz);
+
+  const cityList = useMemo(() => {
+    const hasLocal = WORLD_TIME_CITIES.some((c) => c.timeZone === localTz);
+    const localCityLabel = localTz.includes('/')
+      ? localTz.split('/').pop()!.replace(/_/g, ' ')
+      : localTz;
+    const base = hasLocal
+      ? WORLD_TIME_CITIES.map((c) => ({ ...c, isHome: c.timeZone === localTz }))
+      : [
+          {
+            id: 'local',
+            timeZone: localTz,
+            nameBn: `${localCityLabel} (আপনার সময়)`,
+            nameEn: `${localCityLabel} (Your time)`,
+            isHome: true,
+          },
+          ...WORLD_TIME_CITIES.map((c) => ({ ...c, isHome: false })),
+        ];
+    return [...base].sort((a, b) => Number(Boolean(b.isHome)) - Number(Boolean(a.isHome)));
+  }, [localTz]);
 
   const formatDiff = (tz: string) => {
-    const diffMin = getTimeZoneOffsetMinutes(now, tz) - dhakaOffset;
-    if (diffMin === 0) return t(lang, 'বাংলাদেশ সময়', 'Home time');
+    const diffMin = getTimeZoneOffsetMinutes(now, tz) - localOffset;
+    if (diffMin === 0) return t(lang, 'আপনার স্থানীয় সময়', 'Your local time');
     const sign = diffMin > 0 ? '+' : '-';
     const abs = Math.abs(diffMin);
     const hrs = Math.floor(abs / 60);
     const mins = abs % 60;
     const hStr =
-      mins > 0
-        ? `${hrs}:${String(mins).padStart(2, '0')}`
-        : `${hrs}`;
+      mins > 0 ? `${hrs}:${String(mins).padStart(2, '0')}` : `${hrs}`;
     return t(
       lang,
-      `ঢাকা থেকে ${sign}${toLocalDigits(hStr, 'bn')} ঘণ্টা`,
-      `${sign}${hStr}h vs Dhaka`
+      `স্থানীয় সময় থেকে ${sign}${toLocalDigits(hStr, 'bn')} ঘণ্টা`,
+      `${sign}${hStr}h vs local`
     );
   };
 
@@ -651,12 +671,12 @@ function WorldTimePanel({ lang }: { lang: Lang }) {
       <p className="text-xs sm:text-sm text-slate-600">
         {t(
           lang,
-          'বাংলাদেশের সাথে প্রবাসীদের জনপ্রিয় দেশগুলোর বর্তমান সময়ের লাইভ তুলনা:',
-          'Live local time comparison between Bangladesh and major destinations:'
+          'আপনার বর্তমান স্থানীয় সময়ের সাথে বিশ্বের প্রধান শহরগুলোর লাইভ সময়ের তুলনা:',
+          'Live clock comparison between your device timezone and major global cities:'
         )}
       </p>
       <ul className="space-y-2.5">
-        {WORLD_TIME_CITIES.map((city) => {
+        {cityList.map((city) => {
           const timeStr = now.toLocaleTimeString('en-US', {
             timeZone: city.timeZone,
             hour: '2-digit',

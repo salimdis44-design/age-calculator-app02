@@ -214,7 +214,7 @@ export function GreetingCardModal({
     // Quiet brand footer
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
     ctx.font = `500 18px ${fontStack}`;
-    ctx.fillText(lang === 'bn' ? '— বয়স খাতা' : '— Boyosh Khata', width / 2, 544);
+    ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 544);
   }, [theme, recipientName, message, showMeta, ageInfo, lang]);
 
   const exportCard = async (preferShare: boolean) => {

@@ -26,11 +26,11 @@ interface Preset {
 }
 
 const PRESETS: Preset[] = [
-  { id: 'govt30', labelBn: 'সরকারি (১৮–৩০)', labelEn: 'Govt (18–30)', min: 18, max: 30 },
-  { id: 'quota32', labelBn: 'কোটা (১৮–৩২)', labelEn: 'Quota (18–32)', min: 18, max: 32 },
-  { id: 'bcs', labelBn: 'বিসিএস (২১–৩২)', labelEn: 'BCS (21–32)', min: 21, max: 32 },
-  { id: 'bank', labelBn: 'ব্যাংক (২১–৩০)', labelEn: 'Bank (21–30)', min: 21, max: 30 },
-  { id: 'nid', labelBn: 'এনআইডি/ভোট (১৮+)', labelEn: 'NID / Vote (18+)', min: 18, max: null },
+  { id: 'adult18', labelBn: 'প্রাপ্তবয়স্ক / ভোট (১৮+)', labelEn: 'Adult / Vote (18+)', min: 18, max: null },
+  { id: 'grad21', labelBn: 'স্নাতক / চাকরি (২১+)', labelEn: 'Graduate / Role (21+)', min: 21, max: null },
+  { id: 'std30', labelBn: 'সাধারণ (১৮–৩০)', labelEn: 'Standard (18–30)', min: 18, max: 30 },
+  { id: 'civil32', labelBn: 'সিভিল সার্ভিস / বিসিএস (২১–৩২)', labelEn: 'Civil Service (21–32)', min: 21, max: 32 },
+  { id: 'ext35', labelBn: 'সম্প্রসারিত (১৮–৩৫)', labelEn: 'Extended (18–35)', min: 18, max: 35 },
 ];
 
 export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps) {
@@ -38,7 +38,7 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
   const [cutoff, setCutoff] = useState(toDateInputValue(getTodayDate()));
   const [minYears, setMinYears] = useState(18);
   const [maxYears, setMaxYears] = useState<number | null>(30);
-  const [activePreset, setActivePreset] = useState<string>('govt30');
+  const [activePreset, setActivePreset] = useState<string>('std30');
 
   const isRangeInvalid = maxYears !== null && minYears > maxYears;
 

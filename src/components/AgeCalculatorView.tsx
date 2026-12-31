@@ -38,6 +38,7 @@ import {
   toBanglaDate,
   toDateInputValue,
 } from '../utils/ageCalc';
+import { gregorianToHijriApprox } from '../utils/extraTools';
 import {
   getBirthstone,
   getChineseZodiac,
@@ -85,36 +86,36 @@ interface AgeCalculatorViewProps {
   onNotify: (msg: string) => void;
 }
 
-const EPI_SCHEDULE_NOTES = [
+const IMMUNIZATION_GUIDE_NOTES = [
   {
     months: 0,
-    bn: 'জন্মের পর: BCG (যক্ষ্মা)',
-    en: 'At birth: BCG',
+    bn: 'জন্মের পর: BCG / HepB (দেশভেদে ভিন্ন)',
+    en: 'Birth: BCG / HepB (varies by country)',
   },
   {
     months: 1.5,
-    bn: '৬ সপ্তাহ: Penta-1, PCV-1, OPV-1, fIPV-1',
-    en: '6 weeks: Penta-1, PCV-1, OPV-1, fIPV-1',
+    bn: '৬–৮ সপ্তাহ: প্রাথমিক টিকার ১ম ডোজ (DTP/Polio/PCV)',
+    en: '6–8 wk: 1st dose series (DTP/Polio/PCV)',
   },
   {
     months: 2.5,
-    bn: '১০ সপ্তাহ: Penta-2, PCV-2, OPV-2',
-    en: '10 weeks: Penta-2, PCV-2, OPV-2',
+    bn: '১০–১৬ সপ্তাহ: ২য় ডোজ সিরিজ',
+    en: '10–16 wk: 2nd dose series',
   },
   {
     months: 3.5,
-    bn: '১৪ সপ্তাহ: Penta-3, PCV-3, OPV-3, fIPV-2',
-    en: '14 weeks: Penta-3, PCV-3, OPV-3, fIPV-2',
+    bn: '১৪–২৪ সপ্তাহ: ৩য় ডোজ সিরিজ',
+    en: '14–24 wk: 3rd dose series',
   },
   {
     months: 9,
-    bn: '৯ মাস: MR-1 (হাম-রুবেলা)',
-    en: '9 months: MR-1',
+    bn: '৯–১২ মাস: হাম-রুবেলা (MMR / MR-1)',
+    en: '9–12 mo: Measles-Rubella (MMR / MR-1)',
   },
   {
     months: 15,
-    bn: '১৫ মাস: MR-2 (হাম-রুবেলা)',
-    en: '15 months: MR-2',
+    bn: '১৫–১৮ মাস: বুস্টার ডোজ / ২য় MMR',
+    en: '15–18 mo: Booster / 2nd MMR dose',
   },
 ];
 
@@ -152,6 +153,7 @@ export function AgeCalculatorView({
   );
   const todayStr = toDateInputValue(todayDate);
   const todayBangla = useMemo(() => toBanglaDate(todayDate), [todayDate]);
+  const todayHijri = useMemo(() => gregorianToHijriApprox(todayDate), [todayDate]);
   const isAsOfToday = asOf === todayStr;
 
   useEffect(() => {
@@ -328,10 +330,10 @@ export function AgeCalculatorView({
             {(
               [
                 { id: 'age', bn: 'বয়স', en: 'Age' },
-                { id: 'job', bn: 'চাকরি', en: 'Job' },
+                { id: 'job', bn: 'চাকরি', en: 'Eligibility' },
                 { id: 'diff', bn: 'পার্থক্য', en: 'Compare' },
                 { id: 'dateMath', bn: 'তারিখ ±', en: 'Date ±' },
-                { id: 'work', bn: 'অবসর', en: 'PRL/Work' },
+                { id: 'work', bn: 'অবসর', en: 'Work/Retire' },
               ] as const
             ).map((item) => (
               <button
@@ -393,8 +395,8 @@ export function AgeCalculatorView({
             <p className="text-center text-sm text-sky-100 py-1">
               {t(
                 lang,
-                'সরকারি, বিসিএস, ব্যাংক বা যেকোনো আবেদনের কাট-অফ তারিখ অনুযায়ী বয়স যাচাই করুন',
-                'Verify your eligibility against any job or exam cutoff date'
+                'যেকোনো চাকরি, ভর্তি, ভিসা বা পরীক্ষার কাট-অফ তারিখ অনুযায়ী বয়স যাচাই করুন',
+                'Verify your age against any job, exam, visa, or admission cutoff date'
               )}
             </p>
           )}
@@ -423,8 +425,8 @@ export function AgeCalculatorView({
             <p className="text-center text-sm text-sky-100 py-1">
               {t(
                 lang,
-                'বাংলাদেশের অবসর/পিআরএল (PRL) তারিখ এবং দুটি তারিখের মধ্যকার কর্মদিবস হিসাব করুন',
-                'Calculate retirement/PRL dates and working days between two dates'
+                'অবসরের তারিখ এবং যেকোনো দুটি তারিখের মধ্যকার কর্মদিবস হিসাব করুন',
+                'Plan your retirement date and calculate working days worldwide'
               )}
             </p>
           )}
@@ -459,15 +461,34 @@ export function AgeCalculatorView({
       {/* Primary Calculator View */}
       {mode === 'age' && (
         <div className="max-w-5xl mx-auto mt-4">
-          {/* Quiet Today's Bangla Date & Upcoming 30-day Strip */}
+          {/* Quiet Today's Multi-Calendar & Upcoming 30-day Strip */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-2.5 shadow-xs border border-slate-200/70 text-xs sm:text-sm">
             <span className="text-slate-600 tabular-nums">
-              {t(lang, 'আজ বাংলা:', 'Today (Bangla):')}{' '}
-              <strong className="font-semibold text-slate-900">
-                {lang === 'bn'
-                  ? `${toLocalDigits(todayBangla.day, 'bn')} ${todayBangla.monthNameBn} ${toLocalDigits(todayBangla.year, 'bn')}`
-                  : `${todayBangla.day} ${todayBangla.monthNameEn} ${todayBangla.year}`}
-              </strong>
+              {lang === 'bn' ? (
+                <>
+                  আজ:{' '}
+                  <strong className="font-semibold text-slate-900">
+                    {toLocalDigits(todayBangla.day, 'bn')} {todayBangla.monthNameBn}{' '}
+                    {toLocalDigits(todayBangla.year, 'bn')}
+                  </strong>{' '}
+                  <span className="text-slate-400">·</span>{' '}
+                  <span className="text-slate-600">
+                    {toLocalDigits(todayHijri.day, 'bn')} {todayHijri.monthNameBn}{' '}
+                    {toLocalDigits(todayHijri.year, 'bn')} হি.
+                  </span>
+                </>
+              ) : (
+                <>
+                  Today:{' '}
+                  <strong className="font-semibold text-slate-900">
+                    {formatCompactBirthday(todayDate, 'en')}
+                  </strong>{' '}
+                  <span className="text-slate-400">·</span>{' '}
+                  <span className="text-slate-600">
+                    {todayHijri.day} {todayHijri.monthNameEn} {todayHijri.year} AH
+                  </span>
+                </>
+              )}
             </span>
 
             {nearestUpcoming && (
@@ -647,10 +668,14 @@ export function AgeCalculatorView({
 
                   <div className="mt-4 pt-3 border-t border-slate-100">
                     <p className="text-xs font-semibold text-navy-900 mb-2">
-                      {t(lang, 'সাধারণ ইপিআই টিকার সময়সূচি (রিমাইন্ডার)', 'General BD EPI Timing Guide')}
+                      {t(
+                        lang,
+                        'সাধারণ শিশু টিকা সময়সূচি (WHO নির্দেশিকা)',
+                        'General Childhood Immunization Timing (WHO)'
+                      )}
                     </p>
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-600">
-                      {EPI_SCHEDULE_NOTES.map((item) => {
+                      {IMMUNIZATION_GUIDE_NOTES.map((item) => {
                         const reached = result.totalMonths >= item.months;
                         return (
                           <li key={item.months} className="flex items-center gap-1.5">
@@ -669,8 +694,8 @@ export function AgeCalculatorView({
                     <p className="text-[11px] text-slate-500 mt-2.5">
                       {t(
                         lang,
-                        '* এটি কেবল সাধারণ তথ্যভিত্তিক রিমাইন্ডার; টিকার সঠিক তারিখের জন্য শিশুর অফিশিয়াল ইপিআই কার্ড ও চিকিৎসকের পরামর্শ অনুসরণ করুন।',
-                        '* General reference only. Always follow your official EPI vaccination card and pediatrician advice.'
+                        '* এটি কেবল সাধারণ তথ্যভিত্তিক নির্দেশিকা। দেশভেদে টিকার সময়সূচি ভিন্ন হয়—অবশ্যই আপনার শিশুর চিকিৎসক ও জাতীয় টিকা কার্ড অনুসরণ করুন।',
+                        '* General reference only. Schedules vary by country—always follow your pediatrician and local health authority card.'
                       )}
                     </p>
                   </div>

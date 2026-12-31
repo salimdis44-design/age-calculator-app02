@@ -742,8 +742,8 @@ export function SavedBirthdaysView({
                   onChange={(e) => setName(e.target.value)}
                   placeholder={t(
                     lang,
-                    'যেমন: আব্বু, বিসিএস পরীক্ষা, পাসপোর্ট',
-                    'e.g. Mom, BCS Exam, Passport'
+                    'যেমন: মা, পাসপোর্ট মেয়াদ, পরীক্ষা',
+                    'e.g. Mom, Passport Expiry, Exam'
                   )}
                   className="w-full min-h-[46px] px-4 py-2 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
                 />

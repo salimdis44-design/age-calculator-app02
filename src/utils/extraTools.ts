@@ -232,15 +232,28 @@ export interface WorldClockCity {
   isHome?: boolean;
 }
 
+export function getLocalTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
 export const WORLD_TIME_CITIES: WorldClockCity[] = [
-  { id: 'bd', timeZone: 'Asia/Dhaka', nameBn: 'বাংলাদেশ (ঢাকা)', nameEn: 'Bangladesh (Dhaka)', isHome: true },
-  { id: 'ksa', timeZone: 'Asia/Riyadh', nameBn: 'সৌদি আরব (রিয়াদ)', nameEn: 'Saudi Arabia (Riyadh)' },
-  { id: 'uae', timeZone: 'Asia/Dubai', nameBn: 'সংযুক্ত আরব আমিরাত (দুবাই)', nameEn: 'UAE (Dubai)' },
-  { id: 'qat', timeZone: 'Asia/Qatar', nameBn: 'কাতার (দোহা)', nameEn: 'Qatar (Doha)' },
-  { id: 'mys', timeZone: 'Asia/Kuala_Lumpur', nameBn: 'মালয়েশিয়া (কুয়ালালামপুর)', nameEn: 'Malaysia (Kuala Lumpur)' },
+  { id: 'lon', timeZone: 'Europe/London', nameBn: 'লন্ডন, যুক্তরাজ্য', nameEn: 'London, UK' },
+  { id: 'par', timeZone: 'Europe/Paris', nameBn: 'প্যারিস, ফ্রান্স', nameEn: 'Paris, France' },
+  { id: 'nyc', timeZone: 'America/New_York', nameBn: 'নিউ ইয়র্ক, যুক্তরাষ্ট্র', nameEn: 'New York, USA' },
+  { id: 'tor', timeZone: 'America/Toronto', nameBn: 'টরন্টো, কানাডা', nameEn: 'Toronto, Canada' },
+  { id: 'lax', timeZone: 'America/Los_Angeles', nameBn: 'লস অ্যাঞ্জেলেস, যুক্তরাষ্ট্র', nameEn: 'Los Angeles, USA' },
+  { id: 'dxb', timeZone: 'Asia/Dubai', nameBn: 'দুবাই, আমিরাত', nameEn: 'Dubai, UAE' },
+  { id: 'ruh', timeZone: 'Asia/Riyadh', nameBn: 'রিয়াদ, সৌদি আরব', nameEn: 'Riyadh, Saudi Arabia' },
+  { id: 'del', timeZone: 'Asia/Kolkata', nameBn: 'নয়াদিল্লি, ভারত', nameEn: 'New Delhi, India' },
+  { id: 'dac', timeZone: 'Asia/Dhaka', nameBn: 'ঢাকা, বাংলাদেশ', nameEn: 'Dhaka, Bangladesh' },
+  { id: 'kul', timeZone: 'Asia/Kuala_Lumpur', nameBn: 'কুয়ালালামপুর, মালয়েশিয়া', nameEn: 'Kuala Lumpur, Malaysia' },
   { id: 'sgp', timeZone: 'Asia/Singapore', nameBn: 'সিঙ্গাপুর', nameEn: 'Singapore' },
-  { id: 'gbr', timeZone: 'Europe/London', nameBn: 'যুক্তরাজ্য (লন্ডন)', nameEn: 'UK (London)' },
-  { id: 'usa', timeZone: 'America/New_York', nameBn: 'যুক্তরাষ্ট্র (নিউ ইয়র্ক)', nameEn: 'USA (New York)' },
+  { id: 'tyo', timeZone: 'Asia/Tokyo', nameBn: 'টোকিও, জাপান', nameEn: 'Tokyo, Japan' },
+  { id: 'syd', timeZone: 'Australia/Sydney', nameBn: 'সিডনি, অস্ট্রেলিয়া', nameEn: 'Sydney, Australia' },
 ];
 
 export function getTimeZoneOffsetMinutes(date: Date, timeZone: string): number {

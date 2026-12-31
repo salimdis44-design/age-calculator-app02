@@ -165,8 +165,8 @@ export function SideDrawer({
   const handleShareApp = async () => {
     const text =
       lang === 'bn'
-        ? `বয়স ক্যালকুলেটর (বয়স খাতা) — নিখুঁত বয়স, বাংলা ও হিজরি তারিখ, চাকরির বয়স, অবসর/PRL ও শুভেচ্ছা কার্ড তৈরি করুন: ${window.location.origin}`
-        : `Age Calculator (Boyosh Khata) — Exact age, Bangla & Hijri date converter, job eligibility, retirement/PRL & greeting cards: ${window.location.origin}`;
+        ? `বয়স ক্যালকুলেটর — নিখুঁত বয়স, তারিখ কনভার্টার, বিশ্ব সময়, অবসর ও কর্মদিবস এবং শুভেচ্ছা কার্ড তৈরি করুন: ${window.location.origin}`
+        : `Age Calculator — Exact age, multi-calendar converter, world clock, retirement planner, working days & greeting cards: ${window.location.origin}`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
@@ -379,8 +379,8 @@ export function SideDrawer({
             />
             <DrawerItem
               Icon={Globe}
-              label={t(lang, 'প্রবাসী সময়', 'World Time')}
-              sub={t(lang, 'ঢাকা ও বিশ্বের লাইভ সময়', 'Dhaka & global live clocks')}
+              label={t(lang, 'বিশ্ব সময়', 'World Time')}
+              sub={t(lang, 'স্থানীয় ও বিশ্বের লাইভ সময়', 'Your local & global live clocks')}
               onClick={() => {
                 onClose();
                 onOpenTool('worldTime');
@@ -400,7 +400,7 @@ export function SideDrawer({
             />
             <DrawerItem
               Icon={Clock}
-              label={t(lang, 'অবসর / PRL ও কর্মদিবস', 'Retirement & Working Days')}
+              label={t(lang, 'অবসর ও কর্মদিবস', 'Retirement & Working Days')}
               onClick={() => {
                 onClose();
                 onJumpToCalcMode('work');
@@ -562,7 +562,7 @@ export function SideDrawer({
             <div className="flex items-center gap-1 rounded-xl bg-white border border-slate-200/80 pr-1.5">
               <a
                 href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-                  'Boyosh Khata Feedback'
+                  'Age Calculator Feedback'
                 )}`}
                 className="flex-1 flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-800 hover:text-navy-900 min-w-0"
               >
@@ -594,7 +594,7 @@ export function SideDrawer({
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-slate-200/80 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
-          <span>{t(lang, 'বয়স খাতা (Boyosh Khata)', 'Boyosh Khata')}</span>
+          <span>{t(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator')}</span>
           <span className="tabular-nums font-medium">
             {t(lang, `ভার্সন ${toLocalDigits(APP_VERSION, 'bn')}`, `v${APP_VERSION}`)}
           </span>

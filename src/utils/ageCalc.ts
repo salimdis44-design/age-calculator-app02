@@ -537,7 +537,8 @@ export interface RetirementResult {
 export function calcRetirement(
   dobStr: string,
   retirementAge: number,
-  asOfStr?: string
+  asOfStr?: string,
+  weekendDayIndices: number[] = [6, 0]
 ): RetirementResult | null {
   const dob = parseLocalDate(dobStr);
   const asOf = asOfStr ? parseLocalDate(asOfStr) : getTodayDate();
@@ -553,7 +554,11 @@ export function calcRetirement(
   const isInPRL = !isRetired && diffInCalendarDays(prlStartDate, asOf) >= 0;
 
   const workingStats = !isRetired
-    ? calcWorkingDays(toDateInputValue(asOf), toDateInputValue(retirementDate), [5, 6])
+    ? calcWorkingDays(
+        toDateInputValue(asOf),
+        toDateInputValue(retirementDate),
+        weekendDayIndices
+      )
     : null;
 
   return {
