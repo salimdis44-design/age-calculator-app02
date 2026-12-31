@@ -58,6 +58,17 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
 
       <div className="max-w-5xl mx-auto space-y-6">
         {/* New Feature: Age on Other Planets */}
+        {!age?.isValid && (
+          <div className="bg-white rounded-2xl p-6 text-center shadow-sm border border-amber-200">
+            <p className="text-sm text-amber-900 font-medium">
+              {t(
+                lang,
+                'আপনার ব্যক্তিগত হিসাব ও অন্য গ্রহে বয়স দেখতে ক্যালকুলেটর ট্যাবে আজকের বা আগের একটি সঠিক জন্ম তারিখ নির্বাচন করুন।',
+                'Select a valid past birth date in the Calculator tab to see your age on other planets and personal estimates.'
+              )}
+            </p>
+          </div>
+        )}
         {planetaryAges.length > 0 && (
           <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
             <div className="pb-3 border-b border-slate-100 flex flex-wrap items-baseline justify-between gap-2">

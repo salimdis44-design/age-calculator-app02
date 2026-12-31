@@ -62,19 +62,25 @@ export function calcYMD(start: Date, end: Date): YMD {
   let months = e.getMonth() - s.getMonth();
   let days = e.getDate() - s.getDate();
 
-  if (days < 0) {
+  let prevYear = e.getFullYear();
+  let prevMonth = e.getMonth();
+  while (days < 0) {
     months -= 1;
-    const prevMonthYear = e.getMonth() === 0 ? e.getFullYear() - 1 : e.getFullYear();
-    const prevMonthIndex = e.getMonth() === 0 ? 11 : e.getMonth() - 1;
-    days += daysInMonth(prevMonthYear, prevMonthIndex);
+    prevMonth -= 1;
+    if (prevMonth < 0) {
+      prevMonth = 11;
+      prevYear -= 1;
+    }
+    days += daysInMonth(prevYear, prevMonth);
   }
 
   if (months < 0) {
-    years -= 1;
-    months += 12;
+    const borrowYears = Math.ceil(Math.abs(months) / 12);
+    years -= borrowYears;
+    months += borrowYears * 12;
   }
 
-  return { years, months, days };
+  return { years: Math.max(0, years), months, days };
 }
 
 export function addDays(base: Date, days: number): Date {

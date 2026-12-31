@@ -15,11 +15,13 @@ import { Lang, RelationType, SavedBirthday } from '../types';
 import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
 import {
   formatDMYHyphen,
+  getOrdinalSuffix,
   RELATION_LABELS,
   t,
   toLocalDigits,
 } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
+import { DateSelectorBar } from './DateSelectorBar';
 
 interface SavedBirthdaysViewProps {
   lang: Lang;
@@ -73,8 +75,10 @@ export function SavedBirthdaysView({
     const a = document.createElement('a');
     a.href = url;
     a.download = `my-dates-backup-${todayStr}.json`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
     onNotify(t(lang, 'ব্যাকআপ ফাইল ডাউনলোড হয়েছে', 'Backup downloaded'));
   };
 
@@ -104,7 +108,7 @@ export function SavedBirthdaysView({
   const openAddModal = () => {
     setEditingId(null);
     setName('');
-    setDob('');
+    setDob('1995-01-01');
     setRelation('family');
     setDescription('');
     setModalOpen(true);
@@ -124,6 +128,12 @@ export function SavedBirthdaysView({
     const cleanName = name.trim();
     if (!cleanName || !dob) {
       onNotify(t(lang, 'নাম ও জন্ম তারিখ উভয়ই দিন', 'Enter both name and date of birth'));
+      return;
+    }
+    if (dob > todayStr) {
+      onNotify(
+        t(lang, 'জন্ম তারিখ ভবিষ্যতের হতে পারে না', 'Date of birth cannot be in the future')
+      );
       return;
     }
     const payload = {
@@ -147,7 +157,7 @@ export function SavedBirthdaysView({
             turningAge,
             'bn'
           )}তম জন্মদিনে অনেক অনেক শুভেচ্ছা ও ভালোবাসা। সুস্থ ও সুন্দর জীবন কামনা করি!`
-        : `Happy ${turningAge}th Birthday, ${entry.name}! Wishing you health, joy, and a wonderful year ahead.`;
+        : `Happy ${getOrdinalSuffix(turningAge)} Birthday, ${entry.name}! Wishing you health, joy, and a wonderful year ahead.`;
     const ok = await copyToClipboard(msg);
     if (ok) {
       onNotify(t(lang, 'জন্মদিনের শুভেচ্ছা কপি হয়েছে', 'Birthday wish copied'));
@@ -437,21 +447,17 @@ export function SavedBirthdaysView({
                 />
               </div>
 
-              <div>
-                <label htmlFor="modal-bday-dob" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  {t(lang, 'জন্ম তারিখ', 'Date of birth')}
-                </label>
-                <input
-                  id="modal-bday-dob"
-                  type="date"
-                  required
-                  max={todayStr}
-                  min="1800-01-01"
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                  className="w-full min-h-[46px] px-4 py-2 rounded-xl border border-slate-300 text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
-                />
-              </div>
+              <DateSelectorBar
+                idPrefix="modal-bday-dob"
+                lang={lang}
+                label={t(lang, 'জন্ম তারিখ', 'Date of birth')}
+                value={dob}
+                onChange={setDob}
+                minYear={1800}
+                maxYear={Number(todayStr.slice(0, 4))}
+                variant="field"
+                showWeekday
+              />
 
               <div>
                 <label htmlFor="modal-bday-desc" className="block text-sm font-medium text-slate-700 mb-1.5">

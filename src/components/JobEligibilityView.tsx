@@ -10,6 +10,7 @@ import {
   t,
   toLocalDigits,
 } from '../utils/i18n';
+import { DateSelectorBar } from './DateSelectorBar';
 
 interface JobEligibilityViewProps {
   lang: Lang;
@@ -39,9 +40,11 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
   const [maxYears, setMaxYears] = useState<number | null>(30);
   const [activePreset, setActivePreset] = useState<string>('govt30');
 
+  const isRangeInvalid = maxYears !== null && minYears > maxYears;
+
   const result = useMemo(
-    () => checkJobEligibility(dob, cutoff, minYears, maxYears),
-    [dob, cutoff, minYears, maxYears]
+    () => (isRangeInvalid ? null : checkJobEligibility(dob, cutoff, minYears, maxYears)),
+    [dob, cutoff, minYears, maxYears, isRangeInvalid]
   );
 
   const applyPreset = (p: Preset) => {
@@ -89,31 +92,29 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
         </div>
 
         <div className="mt-6 space-y-5">
-          <div>
-            <label htmlFor="job-dob" className="block text-sm font-medium text-slate-700 mb-2">
-              {t(lang, 'প্রার্থীর জন্ম তারিখ', 'Applicant date of birth')}
-            </label>
-            <input
-              id="job-dob"
-              type="date"
-              value={dob}
-              onChange={(e) => setDob(e.target.value)}
-              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
-            />
-          </div>
+          <DateSelectorBar
+            idPrefix="job-dob"
+            lang={lang}
+            label={t(lang, 'প্রার্থীর জন্ম তারিখ', 'Applicant date of birth')}
+            value={dob}
+            onChange={setDob}
+            minYear={1900}
+            maxYear={2100}
+            variant="field"
+            showWeekday
+          />
 
-          <div>
-            <label htmlFor="job-cutoff" className="block text-sm font-medium text-slate-700 mb-2">
-              {t(lang, 'বয়স গণনার শেষ তারিখ (কাট-অফ)', 'Cutoff / closing date')}
-            </label>
-            <input
-              id="job-cutoff"
-              type="date"
-              value={cutoff}
-              onChange={(e) => setCutoff(e.target.value)}
-              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
-            />
-          </div>
+          <DateSelectorBar
+            idPrefix="job-cutoff"
+            lang={lang}
+            label={t(lang, 'বয়স গণনার শেষ তারিখ (কাট-অফ)', 'Cutoff / closing date')}
+            value={cutoff}
+            onChange={setCutoff}
+            minYear={1900}
+            maxYear={2100}
+            variant="field"
+            showWeekday
+          />
 
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -122,13 +123,15 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
               </label>
               <input
                 id="job-min"
-                type="number"
-                min={0}
-                max={100}
-                value={minYears}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={minYears === 0 ? '' : String(minYears)}
+                placeholder="0"
                 onChange={(e) => {
                   setActivePreset('custom');
-                  setMinYears(Math.max(0, Math.min(100, Number(e.target.value) || 0)));
+                  const digits = e.target.value.replace(/\D/g, '');
+                  setMinYears(digits === '' ? 0 : Math.min(100, Number(digits)));
                 }}
                 className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
               />
@@ -140,16 +143,16 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
               </label>
               <input
                 id="job-max"
-                type="number"
-                min={0}
-                max={120}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 disabled={maxYears === null}
-                value={maxYears ?? ''}
-                placeholder={t(lang, 'সীমা নেই', 'No limit')}
+                value={maxYears === null ? '' : maxYears === 0 ? '' : String(maxYears)}
+                placeholder={maxYears === null ? t(lang, 'সীমা নেই', 'No limit') : '0'}
                 onChange={(e) => {
                   setActivePreset('custom');
-                  const raw = e.target.value;
-                  setMaxYears(raw === '' ? null : Math.max(0, Math.min(120, Number(raw) || 0)));
+                  const digits = e.target.value.replace(/\D/g, '');
+                  setMaxYears(digits === '' ? null : Math.min(120, Number(digits)));
                 }}
                 className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-base tabular-nums disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
               />
@@ -173,7 +176,17 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
 
       {/* Verdict Panel */}
       <section className="lg:col-span-7 space-y-6">
-        {!result ? (
+        {isRangeInvalid ? (
+          <div className="bg-white border border-amber-200 rounded-2xl p-8 text-center">
+            <p className="text-base font-medium text-amber-900">
+              {t(
+                lang,
+                'সর্বনিম্ন বয়স সর্বোচ্চ বয়সের চেয়ে বেশি হতে পারে না।',
+                'Minimum age cannot be greater than maximum age.'
+              )}
+            </p>
+          </div>
+        ) : !result ? (
           <div className="bg-white border border-slate-200/90 rounded-2xl p-8 text-center">
             <p className="text-base text-slate-600">
               {t(

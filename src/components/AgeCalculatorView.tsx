@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Calendar,
   Check,
   ChevronRight,
   Copy,
@@ -42,10 +41,13 @@ import { JobEligibilityView } from './JobEligibilityView';
 import { AgeDifferenceView } from './AgeDifferenceView';
 import { DateMathView } from './DateMathView';
 import { PWAInstallButton } from './PWAInstallButton';
+import { DateSelectorBar } from './DateSelectorBar';
 import { recordActionAndMaybeShowInterstitial } from '../services/admob';
 
 interface AgeCalculatorViewProps {
   lang: Lang;
+  mode: CalcMode;
+  setMode: (mode: CalcMode) => void;
   dob: string;
   setDob: (val: string) => void;
   asOf: string;
@@ -59,6 +61,8 @@ interface AgeCalculatorViewProps {
 
 export function AgeCalculatorView({
   lang,
+  mode,
+  setMode,
   dob,
   setDob,
   asOf,
@@ -69,7 +73,6 @@ export function AgeCalculatorView({
   onOpenFamousForDate,
   onNotify,
 }: AgeCalculatorViewProps) {
-  const [mode, setMode] = useState<CalcMode>('age');
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [saveNameDraft, setSaveNameDraft] = useState('');
   const [copied, setCopied] = useState(false);
@@ -77,21 +80,21 @@ export function AgeCalculatorView({
   const [famousPreview, setFamousPreview] = useState<FamousPerson[]>([]);
   const [expandedFamousId, setExpandedFamousId] = useState<string | null>(null);
 
-  const dobInputRef = useRef<HTMLInputElement>(null);
-  const asOfInputRef = useRef<HTMLInputElement>(null);
-
-  const todayStr = toDateInputValue(getTodayDate());
+  const todayStr = toDateInputValue(
+    new Date(nowTime.getFullYear(), nowTime.getMonth(), nowTime.getDate())
+  );
   const isAsOfToday = asOf === todayStr;
 
   useEffect(() => {
-    if (!isAsOfToday || mode !== 'age') return;
+    if (mode !== 'age') return;
+    setNowTime(new Date());
+    if (!isAsOfToday) return;
     const timer = window.setInterval(() => setNowTime(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, [isAsOfToday, mode]);
 
   const result = useMemo(() => calculateAge(dob, asOf), [dob, asOf]);
   const dobParsed = useMemo(() => parseLocalDate(dob), [dob]);
-  const asOfParsed = useMemo(() => parseLocalDate(asOf), [asOf]);
 
   useEffect(() => {
     if (!dobParsed) return;
@@ -109,20 +112,6 @@ export function AgeCalculatorView({
       active = false;
     };
   }, [dobParsed?.getMonth(), dobParsed?.getDate()]);
-
-  const openPicker = (ref: React.RefObject<HTMLInputElement | null>) => {
-    const el = ref.current;
-    if (!el) return;
-    if (typeof el.showPicker === 'function') {
-      try {
-        el.showPicker();
-        return;
-      } catch {
-        // Fallback to focus
-      }
-    }
-    el.focus();
-  };
 
   const handleOpenSavePrompt = () => {
     if (!result?.isValid) return;
@@ -157,10 +146,22 @@ export function AgeCalculatorView({
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!result?.isValid) return;
-    downloadAgeCardPng(result, lang, personName);
-    onNotify(t(lang, 'কার্ড ডাউনলোড হচ্ছে', 'Downloading PNG card'));
+    const outcome = await downloadAgeCardPng(result, lang, personName);
+    if (outcome === 'downloaded') {
+      onNotify(t(lang, 'কার্ড ডাউনলোড হয়েছে', 'PNG card downloaded'));
+    } else if (outcome === 'shared') {
+      onNotify(t(lang, 'কার্ড শেয়ার করা হয়েছে', 'Age card shared'));
+    } else {
+      onNotify(
+        t(
+          lang,
+          'কার্ড তৈরি হয়নি, আবার চেষ্টা করুন',
+          'Could not save card, please retry'
+        )
+      );
+    }
     void recordActionAndMaybeShowInterstitial();
   };
 
@@ -186,62 +187,6 @@ export function AgeCalculatorView({
 
   const liveSecondsOfDay =
     nowTime.getHours() * 3600 + nowTime.getMinutes() * 60 + nowTime.getSeconds();
-
-  const renderDateBar = (
-    id: string,
-    label: string,
-    dateObj: Date | null,
-    value: string,
-    onChange: (v: string) => void,
-    inputRef: React.RefObject<HTMLInputElement | null>,
-    extraAction?: React.ReactNode
-  ) => (
-    <div>
-      <div className="flex items-center justify-between text-white text-sm font-medium mb-1.5 px-1">
-        <label htmlFor={id} className="cursor-pointer">
-          {label}
-        </label>
-        <div className="flex items-center gap-3">
-          {extraAction}
-          <span className="text-sky-100 text-xs sm:text-sm font-normal">
-            {dateObj ? getWeekdayName(dateObj.getDay(), lang) : ''}
-          </span>
-        </div>
-      </div>
-
-      <div
-        onClick={() => openPicker(inputRef)}
-        className="relative bg-white rounded-full h-12 sm:h-[52px] px-4 sm:px-6 flex items-center justify-between shadow-sm cursor-pointer hover:bg-sky-50/60 transition-colors"
-      >
-        <div className="flex-1 flex items-center justify-center gap-3 sm:gap-5 text-slate-900 font-semibold text-base sm:text-lg tabular-nums select-none">
-          <span>
-            {dateObj ? toLocalDigits(dateObj.getDate(), lang) : '--'}
-          </span>
-          <span className="text-slate-300 font-normal">-</span>
-          <span>
-            {dateObj ? toLocalDigits(dateObj.getMonth() + 1, lang) : '--'}
-          </span>
-          <span className="text-slate-300 font-normal">-</span>
-          <span>
-            {dateObj ? toLocalDigits(dateObj.getFullYear(), lang) : '----'}
-          </span>
-        </div>
-
-        <Calendar className="w-5 h-5 text-navy-800 shrink-0" />
-
-        <input
-          ref={inputRef}
-          id={id}
-          type="date"
-          min="1900-01-01"
-          max="2100-12-31"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-        />
-      </div>
-    </div>
-  );
 
   return (
     <div className="animate-panel">
@@ -275,36 +220,41 @@ export function AgeCalculatorView({
 
           {mode === 'age' && (
             <div className="space-y-4">
-              {renderDateBar(
-                'calc-start-date',
-                t(lang, 'শুরু (জন্ম তারিখ)', 'Start'),
-                dobParsed,
-                dob,
-                setDob,
-                dobInputRef
-              )}
+              <DateSelectorBar
+                idPrefix="calc-start-date"
+                lang={lang}
+                label={t(lang, 'শুরু (জন্ম তারিখ)', 'Start')}
+                value={dob}
+                onChange={setDob}
+                minYear={1800}
+                maxYear={2100}
+                variant="header"
+                showWeekday
+              />
 
-              {renderDateBar(
-                'calc-end-date',
-                t(lang, 'শেষ (হিসাবের তারিখ)', 'End'),
-                asOfParsed,
-                asOf,
-                setAsOf,
-                asOfInputRef,
-                !isAsOfToday ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setAsOf(todayStr);
-                    }}
-                    className="inline-flex items-center gap-1 text-xs text-sky-200 hover:text-white whitespace-nowrap cursor-pointer"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    {t(lang, 'আজ', 'Today')}
-                  </button>
-                ) : undefined
-              )}
+              <DateSelectorBar
+                idPrefix="calc-end-date"
+                lang={lang}
+                label={t(lang, 'শেষ (হিসাবের তারিখ)', 'End')}
+                value={asOf}
+                onChange={setAsOf}
+                minYear={1800}
+                maxYear={2100}
+                variant="header"
+                showWeekday
+                extraAction={
+                  !isAsOfToday ? (
+                    <button
+                      type="button"
+                      onClick={() => setAsOf(toDateInputValue(getTodayDate()))}
+                      className="inline-flex items-center gap-1 text-xs text-sky-200 hover:text-white whitespace-nowrap cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      {t(lang, 'আজ', 'Today')}
+                    </button>
+                  ) : undefined
+                }
+              />
             </div>
           )}
 

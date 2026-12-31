@@ -11,7 +11,7 @@ import { LifeFactsView } from './components/LifeFactsView';
 import { SavedBirthdaysView } from './components/SavedBirthdaysView';
 import { SplashScreen } from './components/SplashScreen';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
-import { Lang, SavedBirthday, TabId } from './types';
+import { CalcMode, Lang, SavedBirthday, TabId } from './types';
 import { getTodayDate, parseLocalDate, toDateInputValue } from './utils/ageCalc';
 import { t, toLocalDigits } from './utils/i18n';
 import { initAdMob } from './services/admob';
@@ -37,13 +37,16 @@ export default function App() {
     readStorage<Lang>(STORAGE_KEYS.lang, 'bn') === 'en' ? 'en' : 'bn'
   );
   const [activeTab, setActiveTab] = useState<TabId>('calculator');
-  const [dob, setDob] = useState<string>(() =>
-    readStorage<string>(STORAGE_KEYS.dob, '1990-01-01')
-  );
+  const [calcMode, setCalcMode] = useState<CalcMode>('age');
+  const [dob, setDob] = useState<string>(() => {
+    const stored = readStorage<string>(STORAGE_KEYS.dob, '1990-01-01');
+    return parseLocalDate(stored) ? stored : '1990-01-01';
+  });
   const [asOf, setAsOf] = useState<string>(() => toDateInputValue(getTodayDate()));
   const [personName, setPersonName] = useState('');
   const [famousDate, setFamousDate] = useState<{ month: number; day: number }>(() => {
-    const d = parseLocalDate(readStorage<string>(STORAGE_KEYS.dob, '1990-01-01'));
+    const stored = readStorage<string>(STORAGE_KEYS.dob, '1990-01-01');
+    const d = parseLocalDate(stored);
     return { month: d ? d.getMonth() + 1 : 1, day: d ? d.getDate() : 1 };
   });
   const [birthdays, setBirthdays] = useState<SavedBirthday[]>(() =>
@@ -164,8 +167,9 @@ export default function App() {
 
   const handleOpenInCalculator = (entry: SavedBirthday) => {
     setPersonName(entry.name);
-    setDob(entry.dob);
+    setDob(parseLocalDate(entry.dob) ? entry.dob : '1990-01-01');
     setAsOf(toDateInputValue(getTodayDate()));
+    setCalcMode('age');
     setActiveTab('calculator');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -268,6 +272,8 @@ export default function App() {
         {activeTab === 'calculator' && (
           <AgeCalculatorView
             lang={lang}
+            mode={calcMode}
+            setMode={setCalcMode}
             dob={dob}
             setDob={setDob}
             asOf={asOf}

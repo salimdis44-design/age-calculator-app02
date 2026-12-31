@@ -15,6 +15,7 @@ import {
   t,
   toLocalDigits,
 } from '../utils/i18n';
+import { DateSelectorBar } from './DateSelectorBar';
 
 interface AgeDifferenceViewProps {
   lang: Lang;
@@ -84,12 +85,15 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
               placeholder={t(lang, 'নাম (ঐচ্ছিক)', 'Name (optional)')}
               className="w-full min-h-[46px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
             />
-            <input
-              type="date"
+            <DateSelectorBar
+              idPrefix="diff-dob-1"
+              lang={lang}
               value={dob1}
-              onChange={(e) => setDob1(e.target.value)}
-              aria-label={t(lang, 'প্রথম ব্যক্তির জন্ম তারিখ', 'First person date of birth')}
-              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
+              onChange={setDob1}
+              minYear={1800}
+              maxYear={2100}
+              variant="field"
+              showWeekday
             />
           </div>
 
@@ -105,12 +109,15 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
               placeholder={t(lang, 'নাম (ঐচ্ছিক)', 'Name (optional)')}
               className="w-full min-h-[46px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
             />
-            <input
-              type="date"
+            <DateSelectorBar
+              idPrefix="diff-dob-2"
+              lang={lang}
               value={dob2}
-              onChange={(e) => setDob2(e.target.value)}
-              aria-label={t(lang, 'দ্বিতীয় ব্যক্তির জন্ম তারিখ', 'Second person date of birth')}
-              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
+              onChange={setDob2}
+              minYear={1800}
+              maxYear={2100}
+              variant="field"
+              showWeekday
             />
           </div>
         </div>

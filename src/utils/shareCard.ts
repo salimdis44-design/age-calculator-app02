@@ -40,18 +40,18 @@ Bangla Date: ${result.banglaDob.day} ${result.banglaDob.monthNameEn} ${result.ba
 }
 
 /** Generate a clean, high-resolution downloadable PNG summary card */
-export function downloadAgeCardPng(
+export async function downloadAgeCardPng(
   result: AgeResult,
   lang: Lang,
   personName?: string
-): void {
+): Promise<'shared' | 'downloaded' | 'failed'> {
   const width = 960;
   const height = 560;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return 'failed';
 
   // Clean crisp deep navy background matching app theme
   ctx.fillStyle = '#0A3154';
@@ -172,13 +172,55 @@ export function downloadAgeCardPng(
     ctx.fillText(item.v, 520, y + 30);
   });
 
-  const url = canvas.toDataURL('image/png');
-  const link = document.createElement('a');
-  link.download = personName?.trim()
-    ? `boyosh-${personName.trim().toLowerCase().replace(/\s+/g, '-')}.png`
-    : 'boyosh-khata-age-card.png';
-  link.href = url;
-  link.click();
+  const safeSlug = personName?.trim()
+    ? personName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9\u0980-\u09ff]+/gi, '-')
+        .replace(/^-+|-+$/g, '')
+    : '';
+  const fileName = safeSlug ? `boyosh-${safeSlug}.png` : 'boyosh-khata-age-card.png';
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/png')
+  );
+  if (!blob) return 'failed';
+
+  // Prefer native file share sheet when supported (works cleanly on mobile/APK)
+  try {
+    const file = new File([blob], fileName, { type: 'image/png' });
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] }) &&
+      typeof navigator.share === 'function'
+    ) {
+      await navigator.share({
+        title: lang === 'bn' ? 'বয়স খাতা' : 'Boyosh Khata',
+        files: [file],
+      });
+      return 'shared';
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return 'failed';
+    }
+    // Fall through to browser download
+  }
+
+  try {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return 'downloaded';
+  } catch {
+    return 'failed';
+  }
 }
 
 function roundRect(

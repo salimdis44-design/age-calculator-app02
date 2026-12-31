@@ -5,6 +5,7 @@ import {
   addDays,
   addMonthsClamped,
   addYearsClamped,
+  diffInCalendarDays,
   getTodayDate,
   parseLocalDate,
   toBanglaDate,
@@ -12,10 +13,12 @@ import {
 } from '../utils/ageCalc';
 import {
   formatDisplayDate,
+  formatNumber,
   getWeekdayName,
   t,
   toLocalDigits,
 } from '../utils/i18n';
+import { DateSelectorBar } from './DateSelectorBar';
 
 interface DateMathViewProps {
   lang: Lang;
@@ -45,6 +48,7 @@ export function DateMathView({ lang, defaultDate }: DateMathViewProps) {
     return {
       start,
       target,
+      totalDaysDelta: Math.abs(diffInCalendarDays(start, target)),
       bangla: toBanglaDate(target),
     };
   }, [baseDate, op, years, months, weeks, days]);
@@ -76,14 +80,17 @@ export function DateMathView({ lang, defaultDate }: DateMathViewProps) {
         </div>
 
         <div className="mt-5 space-y-5">
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor="dm-base"
-                className="text-sm font-medium text-slate-700"
-              >
-                {t(lang, 'মূল তারিখ', 'Starting date')}
-              </label>
+          <DateSelectorBar
+            idPrefix="dm-base"
+            lang={lang}
+            label={t(lang, 'মূল তারিখ', 'Starting date')}
+            value={baseDate}
+            onChange={setBaseDate}
+            minYear={1800}
+            maxYear={2100}
+            variant="field"
+            showWeekday
+            extraAction={
               <button
                 type="button"
                 onClick={() => setBaseDate(todayStr)}
@@ -91,15 +98,8 @@ export function DateMathView({ lang, defaultDate }: DateMathViewProps) {
               >
                 {t(lang, 'আজকের তারিখ', 'Use today')}
               </button>
-            </div>
-            <input
-              id="dm-base"
-              type="date"
-              value={baseDate}
-              onChange={(e) => setBaseDate(e.target.value)}
-              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
-            />
-          </div>
+            }
+          />
 
           {/* Operation toggle */}
           <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
@@ -146,13 +146,15 @@ export function DateMathView({ lang, defaultDate }: DateMathViewProps) {
                 </label>
                 <input
                   id={field.id}
-                  type="number"
-                  min={0}
-                  max={field.max}
-                  value={field.val}
-                  onChange={(e) =>
-                    field.set(Math.max(0, Math.min(field.max, Number(e.target.value) || 0)))
-                  }
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={field.val === 0 ? '' : String(field.val)}
+                  placeholder="0"
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '');
+                    field.set(digits === '' ? 0 : Math.min(field.max, Number(digits)));
+                  }}
                   className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold tabular-nums text-center focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
                 />
               </div>
@@ -216,6 +218,15 @@ export function DateMathView({ lang, defaultDate }: DateMathViewProps) {
                   {lang === 'bn'
                     ? `${toLocalDigits(computed.bangla.day, 'bn')} ${computed.bangla.monthNameBn} ${toLocalDigits(computed.bangla.year, 'bn')}`
                     : `${computed.bangla.day} ${computed.bangla.monthNameEn} ${computed.bangla.year}`}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-sky-300/40">
+                ·
+              </span>
+              <span>
+                {t(lang, 'মোট ব্যবধান:', 'Total days:')}{' '}
+                <strong className="font-semibold text-white">
+                  {formatNumber(computed.totalDaysDelta, lang)} {t(lang, 'দিন', 'days')}
                 </strong>
               </span>
               <span aria-hidden="true" className="text-sky-300/40">

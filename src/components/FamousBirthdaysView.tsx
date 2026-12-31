@@ -32,16 +32,19 @@ export function FamousBirthdaysView({
     setDay(initialDay);
   }, [initialMonth, initialDay]);
 
+  const maxDayInMonth = new Date(2024, month, 0).getDate();
+  const safeDay = Math.min(day, maxDayInMonth);
+
   useEffect(() => {
     if (!filterByDate) return;
     let active = true;
     const curatedInstant = CURATED_FAMOUS_PEOPLE.filter(
-      (p) => p.month === month && p.day === day
+      (p) => p.month === month && p.day === safeDay
     );
     setDatePeople(curatedInstant);
     setLoading(true);
 
-    fetchFamousBirthdaysByDate(month, day)
+    fetchFamousBirthdaysByDate(month, safeDay)
       .then((res) => {
         if (active) setDatePeople(res);
       })
@@ -52,10 +55,7 @@ export function FamousBirthdaysView({
     return () => {
       active = false;
     };
-  }, [filterByDate, month, day]);
-
-  const maxDayInMonth = new Date(2024, month, 0).getDate();
-  const safeDay = Math.min(day, maxDayInMonth);
+  }, [filterByDate, month, safeDay]);
 
   const displayList = useMemo(() => {
     const source = filterByDate ? datePeople : CURATED_FAMOUS_PEOPLE;
@@ -142,7 +142,12 @@ export function FamousBirthdaysView({
                 <select
                   aria-label={t(lang, 'মাস', 'Month')}
                   value={month}
-                  onChange={(e) => setMonth(Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextMonth = Number(e.target.value);
+                    const nextMaxDay = new Date(2024, nextMonth, 0).getDate();
+                    setMonth(nextMonth);
+                    setDay((prev) => Math.min(prev, nextMaxDay));
+                  }}
                   className="bg-transparent focus:outline-none cursor-pointer text-center"
                 >
                   {MONTHS[lang].map((mName, idx) => (
