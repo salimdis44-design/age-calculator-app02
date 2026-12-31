@@ -27,7 +27,7 @@ import {
 } from './types';
 import { getTodayDate, parseLocalDate, toDateInputValue } from './utils/ageCalc';
 import { t, toLocalDigits } from './utils/i18n';
-import { initAdMob } from './services/admob';
+import { initAdMob, isAdFreeActive, maybeShowAppOpenAd } from './services/admob';
 import { syncNativeReminder } from './services/notifications';
 
 const STORAGE_KEYS = {
@@ -193,11 +193,25 @@ export default function App() {
     if (showSplash) return;
     let active = true;
     initAdMob().then((visible) => {
-      if (active && visible) setHasNativeBanner(true);
+      if (active && visible && !isAdFreeActive()) {
+        setHasNativeBanner(true);
+      }
     });
     return () => {
       active = false;
     };
+  }, [showSplash]);
+
+  // Show App Open ad safely when returning to foreground (5m cooldown & 4h expiry enforced in bridge)
+  useEffect(() => {
+    if (showSplash) return;
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void maybeShowAppOpenAd();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [showSplash]);
 
   const handleAddHistory = useCallback(
@@ -666,6 +680,7 @@ export default function App() {
         onImportBackup={handleImportBirthdays}
         onClearHistory={handleClearHistory}
         onOpenPrivacy={() => setShowPrivacy(true)}
+        onAdFreeActivated={() => setHasNativeBanner(false)}
         onNotify={showToast}
       />
 

@@ -64,6 +64,7 @@ import { WorkAndRetirementView } from './WorkAndRetirementView';
 import { PWAInstallButton } from './PWAInstallButton';
 import { DateSelectorBar } from './DateSelectorBar';
 import { recordActionAndMaybeShowInterstitial } from '../services/admob';
+import { NativeAdSlot } from './NativeAdSlot';
 
 interface AgeCalculatorViewProps {
   lang: Lang;
@@ -1132,6 +1133,7 @@ export function AgeCalculatorView({
                   </ol>
                 </div>
               )}
+              <NativeAdSlot placementId="calc_after_milestones" height={110} />
             </>
           )}
 

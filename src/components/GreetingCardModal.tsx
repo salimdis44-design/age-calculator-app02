@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Download, Share2, Sparkles, X } from 'lucide-react';
+import { Copy, Download, Lock, PlayCircle, Share2, Sparkles, X } from 'lucide-react';
 import { Lang } from '../types';
 import { WISH_CATEGORIES, WishCategory, getWishesForCategory } from '../data/wishes';
 import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
 import { formatDisplayDate, t, toLocalDigits } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
+import {
+  isNativeAdMobAvailable,
+  isPremiumCardUnlocked,
+  recordActionAndMaybeShowInterstitial,
+  showRewardedAdFor,
+} from '../services/admob';
 
 interface GreetingCardModalProps {
   lang: Lang;
@@ -25,6 +31,7 @@ interface CardTheme {
   titleColor: string;
   textColor: string;
   mutedColor: string;
+  premium?: boolean;
 }
 
 const CARD_THEMES: CardTheme[] = [
@@ -76,6 +83,32 @@ const CARD_THEMES: CardTheme[] = [
     textColor: '#FFFBEB',
     mutedColor: '#FEF3C7',
   },
+  {
+    id: 'royal',
+    labelBn: 'রয়াল গোল্ড',
+    labelEn: 'Royal Gold',
+    bgStart: '#1E1B4B',
+    bgEnd: '#312E81',
+    cardBg: 'rgba(250,204,21,0.1)',
+    accent: '#FACC15',
+    titleColor: '#FEF08A',
+    textColor: '#F8FAFC',
+    mutedColor: '#E0E7FF',
+    premium: true,
+  },
+  {
+    id: 'aurora',
+    labelBn: 'অরোরা',
+    labelEn: 'Midnight Aurora',
+    bgStart: '#0F172A',
+    bgEnd: '#134E4A',
+    cardBg: 'rgba(94,234,212,0.09)',
+    accent: '#5EEAD4',
+    titleColor: '#FFFFFF',
+    textColor: '#ECFEFF',
+    mutedColor: '#99F6E4',
+    premium: true,
+  },
 ];
 
 function wrapLines(
@@ -117,7 +150,11 @@ export function GreetingCardModal({
   const wishes = useMemo(() => getWishesForCategory(category, lang), [category, lang]);
   const [message, setMessage] = useState(() => getWishesForCategory('friend', lang)[0] || '');
   const [showMeta, setShowMeta] = useState(true);
+  const [premiumUnlocked, setPremiumUnlocked] = useState(() => isPremiumCardUnlocked());
+  const [loadingReward, setLoadingReward] = useState(false);
+  const [hideBrandFooter, setHideBrandFooter] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const nativeAdsOn = isNativeAdMobAvailable();
 
   const todayStr = toDateInputValue(getTodayDate());
   const ageInfo = useMemo(
@@ -211,11 +248,38 @@ export function GreetingCardModal({
       ctx.fillText(ageLabel, width / 2, 506);
     }
 
-    // Quiet brand footer
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.font = `500 18px ${fontStack}`;
-    ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 544);
-  }, [theme, recipientName, message, showMeta, ageInfo, lang]);
+    // Quiet brand footer (can be hidden cleanly once unlocked / on web)
+    if (!hideBrandFooter) {
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = `500 18px ${fontStack}`;
+      ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 544);
+    }
+  }, [theme, recipientName, message, showMeta, ageInfo, lang, hideBrandFooter]);
+
+  const handleUnlockPremium = async () => {
+    if (loadingReward) return;
+    setLoadingReward(true);
+    const outcome = await showRewardedAdFor('premium_card');
+    setLoadingReward(false);
+    if (outcome === 'rewarded') {
+      setPremiumUnlocked(true);
+      onNotify(
+        t(
+          lang,
+          '২৪ ঘণ্টার জন্য প্রিমিয়াম থিম ও ক্লিন এক্সপোর্ট আনলক হয়েছে!',
+          'Premium themes & clean export unlocked for 24 hours!'
+        )
+      );
+    } else {
+      onNotify(
+        t(
+          lang,
+          'এই মুহূর্তে ভিডিও অ্যাড পাওয়া যায়নি, পরে চেষ্টা করুন।',
+          'Video ad unavailable right now, please try again shortly.'
+        )
+      );
+    }
+  };
 
   const exportCard = async (preferShare: boolean) => {
     const canvas = canvasRef.current;
@@ -260,6 +324,7 @@ export function GreetingCardModal({
     document.body.removeChild(a);
     window.setTimeout(() => URL.revokeObjectURL(url), 10000);
     onNotify(t(lang, 'গ্রিটিং কার্ড ডাউনলোড হয়েছে', 'Greeting card downloaded'));
+    void recordActionAndMaybeShowInterstitial();
   };
 
   const handleCopyWish = async () => {
@@ -313,11 +378,18 @@ export function GreetingCardModal({
             <div className="flex flex-wrap gap-2">
               {CARD_THEMES.map((th) => {
                 const active = th.id === themeId;
+                const locked = Boolean(th.premium) && nativeAdsOn && !premiumUnlocked;
                 return (
                   <button
                     key={th.id}
                     type="button"
-                    onClick={() => setThemeId(th.id)}
+                    onClick={() => {
+                      if (locked) {
+                        void handleUnlockPremium();
+                      } else {
+                        setThemeId(th.id);
+                      }
+                    }}
                     className={`min-h-[36px] inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                       active
                         ? 'border-navy-800 bg-navy-800 text-white'
@@ -330,10 +402,28 @@ export function GreetingCardModal({
                       aria-hidden="true"
                     />
                     {lang === 'bn' ? th.labelBn : th.labelEn}
+                    {locked && <Lock className="w-3 h-3 opacity-70" />}
                   </button>
                 );
               })}
             </div>
+            {nativeAdsOn && !premiumUnlocked && (
+              <button
+                type="button"
+                disabled={loadingReward}
+                onClick={() => void handleUnlockPremium()}
+                className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-navy-800 hover:underline cursor-pointer disabled:opacity-60"
+              >
+                <PlayCircle className="w-4 h-4" />
+                {loadingReward
+                  ? t(lang, 'ভিডিও লোড হচ্ছে...', 'Loading video...')
+                  : t(
+                      lang,
+                      'ছোট একটি ভিডিও দেখে প্রিমিয়াম থিম ও ক্লিন এক্সপোর্ট (২৪ ঘণ্টা) আনলক করুন',
+                      'Watch a short video to unlock premium themes & clean export (24h)'
+                    )}
+              </button>
+            )}
           </div>
 
           {/* Recipient name */}
@@ -416,17 +506,35 @@ export function GreetingCardModal({
             />
           </div>
 
-          {ageInfo?.isValid && (
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {ageInfo?.isValid && (
+              <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showMeta}
+                  onChange={(e) => setShowMeta(e.target.checked)}
+                  className="w-4 h-4 accent-navy-800 rounded"
+                />
+                {t(lang, 'কার্ডে বয়স ও জন্ম তারিখ দেখান', 'Show age & birth date on card')}
+              </label>
+            )}
             <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
               <input
                 type="checkbox"
-                checked={showMeta}
-                onChange={(e) => setShowMeta(e.target.checked)}
+                checked={hideBrandFooter}
+                onChange={(e) => {
+                  if (e.target.checked && nativeAdsOn && !premiumUnlocked) {
+                    void handleUnlockPremium();
+                    return;
+                  }
+                  setHideBrandFooter(e.target.checked);
+                }}
                 className="w-4 h-4 accent-navy-800 rounded"
               />
-              {t(lang, 'কার্ডে বয়স ও জন্ম তারিখ দেখান', 'Show age & birth date on card')}
+              {t(lang, 'ওয়াটারমার্ক ছাড়া (Clean PNG)', 'Hide watermark (Clean PNG)')}
+              {nativeAdsOn && !premiumUnlocked && <Lock className="w-3 h-3 text-slate-400" />}
             </label>
-          )}
+          </div>
         </div>
 
         {/* Footer actions */}

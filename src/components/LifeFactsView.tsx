@@ -5,6 +5,7 @@ import { Lang } from '../types';
 import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
 import { calcPlanetaryAges } from '../utils/funExtras';
 import { formatNumber, t, toLocalDigits } from '../utils/i18n';
+import { NativeAdSlot } from './NativeAdSlot';
 
 interface LifeFactsViewProps {
   lang: Lang;
@@ -105,6 +106,8 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
             </div>
           </section>
         )}
+
+        <NativeAdSlot placementId="life_facts_feed" height={110} />
 
         {/* Numbered Fact Cards matching Screenshot 2 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

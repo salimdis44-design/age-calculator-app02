@@ -12,9 +12,11 @@ import {
   HelpCircle,
   Mail,
   Moon,
+  PlayCircle,
   Scale,
   Share2,
   Shield,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
@@ -42,6 +44,11 @@ import { formatCompactBirthday, t, toLocalDigits } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
 import { DateSelectorBar } from './DateSelectorBar';
 import { PWAInstallButton } from './PWAInstallButton';
+import {
+  isAdFreeActive,
+  isNativeAdMobAvailable,
+  showRewardedAdFor,
+} from '../services/admob';
 
 interface SideDrawerProps {
   open: boolean;
@@ -64,6 +71,7 @@ interface SideDrawerProps {
   onImportBackup: (entries: SavedBirthday[]) => void;
   onClearHistory: () => void;
   onOpenPrivacy: () => void;
+  onAdFreeActivated?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -91,12 +99,51 @@ export function SideDrawer({
   onImportBackup,
   onClearHistory,
   onOpenPrivacy,
+  onAdFreeActivated,
   onNotify,
 }: SideDrawerProps) {
   const [editingProfile, setEditingProfile] = useState(false);
   const [draftName, setDraftName] = useState('');
   const [draftDob, setDraftDob] = useState('1995-01-01');
+  const [rewardBusy, setRewardBusy] = useState(false);
+  const [adFreeNow, setAdFreeNow] = useState(() => isAdFreeActive());
+  const nativeAdsAvailable = isNativeAdMobAvailable();
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      setAdFreeNow(isAdFreeActive());
+    }
+  }, [open]);
+
+  const handleWatchAdFreeReward = async () => {
+    if (rewardBusy) return;
+    setRewardBusy(true);
+    try {
+      const result = await showRewardedAdFor('ad_free');
+      if (result === 'rewarded') {
+        setAdFreeNow(true);
+        onAdFreeActivated?.();
+        onNotify(
+          t(
+            lang,
+            'অভিনন্দন! আগামী ২৪ ঘণ্টা বিজ্ঞাপন মুক্ত।',
+            'Ad-Free Mode unlocked for 24 hours!'
+          )
+        );
+      } else {
+        onNotify(
+          t(
+            lang,
+            'এই মুহূর্তে ভিডিও অ্যাড পাওয়া যায়নি। পরে চেষ্টা করুন।',
+            'Video ad unavailable right now. Please try again shortly.'
+          )
+        );
+      }
+    } finally {
+      setRewardBusy(false);
+    }
+  };
 
   const todayDate = useMemo(() => getTodayDate(), [open]);
   const todayStr = toDateInputValue(todayDate);
@@ -538,6 +585,41 @@ export function SideDrawer({
                 />
               )}
             </div>
+
+            {nativeAdsAvailable && (
+              <div className="pt-1">
+                {adFreeNow ? (
+                  <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200 dark:border-emerald-700/50 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span>
+                      {t(
+                        lang,
+                        '২৪ ঘণ্টার জন্য বিজ্ঞাপন-মুক্ত মোড চালু আছে',
+                        '24h Ad-Free Mode is active'
+                      )}
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={rewardBusy}
+                    onClick={handleWatchAdFreeReward}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/25 dark:to-orange-900/20 border border-amber-200/80 dark:border-amber-700/50 text-amber-900 dark:text-amber-200 text-xs font-semibold hover:brightness-95 transition cursor-pointer disabled:opacity-60 text-left"
+                  >
+                    <PlayCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span className="flex-1">
+                      {rewardBusy
+                        ? t(lang, 'ভিডিও লোড হচ্ছে...', 'Loading video...')
+                        : t(
+                            lang,
+                            'ছোট ভিডিও দেখে ২৪ ঘণ্টা অ্যাড-ফ্রি নিন',
+                            'Watch short video for 24h Ad-Free'
+                          )}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="pt-1 flex justify-start px-1">
               <PWAInstallButton lang={lang} variant="inline" />

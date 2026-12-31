@@ -68,9 +68,11 @@ jobs:
         env:
           VITE_ADMOB_ENABLED: ${{ vars.VITE_ADMOB_ENABLED || 'false' }}
           VITE_ADMOB_TESTING: ${{ vars.VITE_ADMOB_TESTING || 'true' }}
+          VITE_ADMOB_APP_OPEN_ID: ${{ secrets.VITE_ADMOB_APP_OPEN_ID || '' }}
           VITE_ADMOB_BANNER_ID: ${{ secrets.VITE_ADMOB_BANNER_ID || '' }}
           VITE_ADMOB_INTERSTITIAL_ID: ${{ secrets.VITE_ADMOB_INTERSTITIAL_ID || '' }}
           VITE_ADMOB_REWARDED_ID: ${{ secrets.VITE_ADMOB_REWARDED_ID || '' }}
+          VITE_ADMOB_NATIVE_ID: ${{ secrets.VITE_ADMOB_NATIVE_ID || '' }}
         run: npm run build
 
       - name: Prepare Capacitor JSON config for CI
