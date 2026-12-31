@@ -154,14 +154,20 @@ export function isAdFreeActive(): boolean {
 async function handleUMPConsent(admob: CapacitorAdMobPlugin): Promise<void> {
   if (typeof admob.requestConsentInfo !== 'function') return;
   try {
-    const info = await admob.requestConsentInfo({});
-    if (
-      info?.isConsentFormAvailable &&
-      info?.status === 'REQUIRED' &&
-      typeof admob.showConsentForm === 'function'
-    ) {
-      await admob.showConsentForm();
-    }
+    const flow = (async () => {
+      const info = await admob.requestConsentInfo?.({});
+      if (
+        info?.isConsentFormAvailable &&
+        info?.status === 'REQUIRED' &&
+        typeof admob.showConsentForm === 'function'
+      ) {
+        await admob.showConsentForm();
+      }
+    })();
+    const timeout = new Promise<void>((resolve) =>
+      window.setTimeout(resolve, 4000)
+    );
+    await Promise.race([flow, timeout]);
   } catch {
     // Proceed gracefully if consent flow is unavailable in current region/test build
   }
@@ -205,17 +211,33 @@ export async function initAdMob(): Promise<boolean> {
     await admob.initialize({
       initializeForTesting: IS_TESTING,
     });
-    await handleUMPConsent(admob);
     initialized = true;
 
-    await admob.showBanner({
-      adId: AD_IDS.banner,
-      adSize: 'ADAPTIVE_BANNER',
-      position: 'BOTTOM_CENTER',
-      margin: 62, // keeps banner cleanly above the 60px bottom navigation bar
-      isTesting: IS_TESTING,
-    });
-    bannerVisible = true;
+    await handleUMPConsent(admob);
+
+    try {
+      await admob.showBanner({
+        adId: AD_IDS.banner,
+        adSize: 'ADAPTIVE_BANNER',
+        position: 'BOTTOM_CENTER',
+        margin: 62, // keeps banner cleanly above the 60px bottom navigation bar
+        isTesting: IS_TESTING,
+      });
+      bannerVisible = true;
+    } catch {
+      try {
+        await admob.showBanner({
+          adId: AD_IDS.banner,
+          adSize: 'BANNER',
+          position: 'BOTTOM_CENTER',
+          margin: 62,
+          isTesting: IS_TESTING,
+        });
+        bannerVisible = true;
+      } catch {
+        bannerVisible = false;
+      }
+    }
 
     await Promise.allSettled([
       admob.prepareInterstitial({

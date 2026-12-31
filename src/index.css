@@ -175,17 +175,39 @@ html.dark .bg-navy-800 .bg-white select option {
 /* Splash Screen Animations (compositor & SVG stroke only) */
 @keyframes splashRingDraw {
   0% {
-    stroke-dashoffset: 314;
+    stroke-dashoffset: 440;
   }
   100% {
     stroke-dashoffset: 0;
   }
 }
 
+@keyframes splashSpinSlow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splashSpinReverse {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
 @keyframes splashEmblemIn {
   0% {
     opacity: 0;
-    transform: scale(0.84) translateY(8px);
+    transform: scale(0.76) translateY(14px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-2px);
   }
   100% {
     opacity: 1;
@@ -193,10 +215,33 @@ html.dark .bg-navy-800 .bg-white select option {
   }
 }
 
+@keyframes splashFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes splashSheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateX(220%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
 @keyframes splashFadeUp {
   0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   100% {
     opacity: 1;
@@ -204,62 +249,84 @@ html.dark .bg-navy-800 .bg-white select option {
   }
 }
 
-@keyframes splashProgressFill {
-  0% {
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-  100% {
-    transform: scaleX(1);
-    transform-origin: left;
-  }
-}
-
-@keyframes splashGlowPulse {
+@keyframes splashAuroraDrift {
   0%, 100% {
-    opacity: 0.7;
-    transform: scale(0.95);
+    opacity: 0.65;
+    transform: translate3d(-6%, -4%, 0) scale(0.95);
   }
   50% {
     opacity: 1;
-    transform: scale(1.06);
+    transform: translate3d(6%, 5%, 0) scale(1.08);
+  }
+}
+
+@keyframes splashAuroraDriftAlt {
+  0%, 100% {
+    opacity: 0.55;
+    transform: translate3d(8%, 6%, 0) scale(1.05);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate3d(-8%, -6%, 0) scale(0.92);
   }
 }
 
 .splash-ring {
-  animation: splashRingDraw 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: splashRingDraw 1500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.splash-orbit-cw {
+  transform-origin: center;
+  animation: splashSpinSlow 14s linear infinite;
+}
+
+.splash-orbit-ccw {
+  transform-origin: center;
+  animation: splashSpinReverse 10s linear infinite;
 }
 
 .splash-emblem {
-  animation: splashEmblemIn 600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: splashEmblemIn 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-float {
+  animation: splashFloat 3.6s ease-in-out infinite 800ms;
+}
+
+.splash-sheen {
+  animation: splashSheen 2.4s cubic-bezier(0.22, 1, 0.36, 1) 600ms infinite;
 }
 
 .splash-text {
   opacity: 0;
-  animation: splashFadeUp 520ms cubic-bezier(0.16, 1, 0.3, 1) 200ms forwards;
+  animation: splashFadeUp 560ms cubic-bezier(0.16, 1, 0.3, 1) 220ms forwards;
 }
 
 .splash-text-delay {
   opacity: 0;
-  animation: splashFadeUp 520ms cubic-bezier(0.16, 1, 0.3, 1) 340ms forwards;
-}
-
-.splash-progress {
-  animation: splashProgressFill 1450ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: splashFadeUp 560ms cubic-bezier(0.16, 1, 0.3, 1) 360ms forwards;
 }
 
 .splash-glow {
-  animation: splashGlowPulse 2200ms ease-in-out infinite;
+  animation: splashAuroraDrift 5.5s ease-in-out infinite;
+}
+
+.splash-glow-alt {
+  animation: splashAuroraDriftAlt 6.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-panel,
   .splash-ring,
+  .splash-orbit-cw,
+  .splash-orbit-ccw,
   .splash-emblem,
+  .splash-float,
+  .splash-sheen,
   .splash-text,
   .splash-text-delay,
-  .splash-progress,
-  .splash-glow {
+  .splash-glow,
+  .splash-glow-alt {
     animation: none;
     opacity: 1;
     transform: none;

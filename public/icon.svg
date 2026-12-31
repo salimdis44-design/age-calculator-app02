@@ -1,45 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="navyBg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0A3154"/>
-      <stop offset="55%" stop-color="#07223B"/>
-      <stop offset="100%" stop-color="#041628"/>
+    <linearGradient id="sapphireBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E3FAE"/>
+      <stop offset="55%" stop-color="#0C216B"/>
+      <stop offset="100%" stop-color="#040D2A"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="48%">
-      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.28"/>
-      <stop offset="70%" stop-color="#0D3E6A" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#041628" stop-opacity="0"/>
+    <radialGradient id="amberGlow" cx="50%" cy="52%" r="36%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#0C216B" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="goldRing" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#F6E3B4"/>
-      <stop offset="50%" stop-color="#D7B56D"/>
-      <stop offset="100%" stop-color="#A8823A"/>
+    <linearGradient id="capMetal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="35%" stop-color="#F1F5F9"/>
+      <stop offset="65%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B"/>
     </linearGradient>
-    <radialGradient id="dialFace" cx="45%" cy="38%" r="65%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="75%" stop-color="#E5E9EF"/>
-      <stop offset="100%" stop-color="#C8D1DC"/>
-    </radialGradient>
+    <linearGradient id="sandGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#navyBg)"/>
-  <circle cx="256" cy="256" r="228" fill="url(#glow)"/>
-  <!-- Outer ice-sky luminous progress arc -->
-  <circle cx="256" cy="256" r="196" fill="none" stroke="rgba(125,211,252,0.2)" stroke-width="10"/>
-  <circle cx="256" cy="256" r="196" fill="none" stroke="#7DD3FC" stroke-width="12" stroke-linecap="round" stroke-dasharray="1010 1232" transform="rotate(-70 256 256)"/>
-  <!-- Brushed champagne-gold bezel -->
-  <circle cx="256" cy="256" r="154" fill="url(#goldRing)"/>
-  <circle cx="256" cy="256" r="138" fill="#092742" fill-opacity="0.16"/>
-  <!-- Silver-white dial face -->
-  <circle cx="256" cy="256" r="118" fill="url(#dialFace)"/>
-  <!-- Cardinal hour markers -->
-  <rect x="250" y="114" width="12" height="28" rx="4" fill="#F8FAFC"/>
-  <rect x="250" y="370" width="12" height="28" rx="4" fill="#F8FAFC"/>
-  <rect x="114" y="250" width="28" height="12" rx="4" fill="#F8FAFC"/>
-  <rect x="370" y="250" width="28" height="12" rx="4" fill="#F8FAFC"/>
-  <!-- Refined watch hands -->
-  <path d="M256 256L194 214" stroke="#0A3154" stroke-width="14" stroke-linecap="round"/>
-  <path d="M256 256L334 192" stroke="#0A3154" stroke-width="11" stroke-linecap="round"/>
-  <path d="M256 256L208 338" stroke="#7DD3FC" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="256" cy="256" r="15" fill="url(#goldRing)"/>
-  <circle cx="256" cy="256" r="6" fill="#0A3154"/>
+  <rect width="512" height="512" rx="116" fill="url(#sapphireBg)"/>
+  <circle cx="256" cy="264" r="190" fill="url(#amberGlow)"/>
+  <!-- Glass body -->
+  <path d="M168 122 C168 206 238 232 238 256 C238 280 168 306 168 390 L344 390 C344 306 274 280 274 256 C274 232 344 206 344 122 Z" fill="rgba(255,255,255,0.14)" stroke="rgba(224,242,254,0.68)" stroke-width="10" stroke-linejoin="round"/>
+  <!-- Upper golden sand -->
+  <path d="M190 184 Q256 174 322 184 C312 218 268 238 256 254 C244 238 200 218 190 184 Z" fill="url(#sandGold)"/>
+  <!-- Flowing stream -->
+  <line x1="256" y1="252" x2="256" y2="334" stroke="#FCD34D" stroke-width="6" stroke-linecap="round"/>
+  <!-- Lower golden sand mound -->
+  <path d="M190 384 Q256 318 322 384 Z" fill="url(#sandGold)"/>
+  <!-- Cyan luminous rim lines -->
+  <rect x="164" y="114" width="184" height="10" rx="5" fill="#38BDF8"/>
+  <rect x="164" y="388" width="184" height="10" rx="5" fill="#38BDF8"/>
+  <!-- Brushed metallic caps -->
+  <rect x="150" y="90" width="212" height="28" rx="12" fill="url(#capMetal)"/>
+  <rect x="150" y="394" width="212" height="28" rx="12" fill="url(#capMetal)"/>
 </svg>

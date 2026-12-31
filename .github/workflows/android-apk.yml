@@ -66,14 +66,16 @@ jobs:
 
       - name: Build web app (Vite)
         env:
-          VITE_ADMOB_ENABLED: ${{ vars.VITE_ADMOB_ENABLED || 'false' }}
+          VITE_ADMOB_ENABLED: ${{ vars.VITE_ADMOB_ENABLED || 'true' }}
           VITE_ADMOB_TESTING: ${{ vars.VITE_ADMOB_TESTING || 'true' }}
           VITE_ADMOB_APP_OPEN_ID: ${{ secrets.VITE_ADMOB_APP_OPEN_ID || '' }}
           VITE_ADMOB_BANNER_ID: ${{ secrets.VITE_ADMOB_BANNER_ID || '' }}
           VITE_ADMOB_INTERSTITIAL_ID: ${{ secrets.VITE_ADMOB_INTERSTITIAL_ID || '' }}
           VITE_ADMOB_REWARDED_ID: ${{ secrets.VITE_ADMOB_REWARDED_ID || '' }}
           VITE_ADMOB_NATIVE_ID: ${{ secrets.VITE_ADMOB_NATIVE_ID || '' }}
-        run: npm run build
+        run: |
+          echo "Building web app with VITE_ADMOB_ENABLED=$VITE_ADMOB_ENABLED VITE_ADMOB_TESTING=$VITE_ADMOB_TESTING"
+          npm run build
 
       - name: Prepare Capacitor JSON config for CI
         run: |
@@ -102,7 +104,7 @@ jobs:
 
       - name: Install Capacitor packages
         env:
-          VITE_ADMOB_ENABLED: ${{ vars.VITE_ADMOB_ENABLED || 'false' }}
+          VITE_ADMOB_ENABLED: ${{ vars.VITE_ADMOB_ENABLED || 'true' }}
         run: |
           PACKAGES="@capacitor/core@7 @capacitor/cli@7 @capacitor/android@7"
           if [ "$VITE_ADMOB_ENABLED" = "true" ]; then
@@ -168,7 +170,7 @@ jobs:
           PY
 
       - name: Configure AdMob App ID when enabled
-        if: vars.VITE_ADMOB_ENABLED == 'true'
+        if: vars.VITE_ADMOB_ENABLED != 'false'
         env:
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713' }}
         run: |
