@@ -62,7 +62,6 @@ import { JobEligibilityView } from './JobEligibilityView';
 import { AgeDifferenceView } from './AgeDifferenceView';
 import { DateMathView } from './DateMathView';
 import { WorkAndRetirementView } from './WorkAndRetirementView';
-import { PWAInstallButton } from './PWAInstallButton';
 import { DateSelectorBar } from './DateSelectorBar';
 import { recordActionAndMaybeShowInterstitial } from '../services/admob';
 import { NativeAdSlot } from './NativeAdSlot';
@@ -612,8 +611,6 @@ export function AgeCalculatorView({
               <Share2 className="w-4 h-4 text-navy-800" />
               {t(lang, 'শেয়ার', 'Share')}
             </button>
-
-            <PWAInstallButton lang={lang} variant="inline" />
           </div>
 
           {!result ? (

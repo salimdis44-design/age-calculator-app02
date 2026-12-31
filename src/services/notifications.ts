@@ -237,3 +237,149 @@ export function downloadEventICS(entry: SavedBirthday, lang: Lang): boolean {
     return false;
   }
 }
+
+export function downloadAllBirthdaysICS(
+  entries: SavedBirthday[],
+  lang: Lang,
+  prefs?: { daysBefore7?: boolean; daysBefore1?: boolean; sameDay?: boolean; hour?: number }
+): boolean {
+  if (entries.length === 0) return false;
+  const d7 = prefs?.daysBefore7 !== false;
+  const d1 = prefs?.daysBefore1 !== false;
+  const d0 = prefs?.sameDay !== false;
+  const hour = Math.min(23, Math.max(0, prefs?.hour ?? 9));
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Age Calculator//Global Reminders//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+  ];
+
+  const stamp = `${toICSDate(getTodayDate())}T090000Z`;
+  let added = 0;
+
+  for (const entry of entries) {
+    const target = getNextTargetDate(entry);
+    if (!target) continue;
+    added += 1;
+    const end = new Date(target.getFullYear(), target.getMonth(), target.getDate() + 1);
+    const type: EventType = entry.eventType || 'birthday';
+    const mode = EVENT_TYPE_LABELS[type].recurring;
+    const label = EVENT_TYPE_LABELS[type][lang];
+    const summary =
+      lang === 'bn' ? `${entry.name} — ${label}` : `${entry.name} - ${label}`;
+    const desc = entry.description ? escapeICS(entry.description) : escapeICS(label);
+    const rrule =
+      mode === 'yearly'
+        ? 'RRULE:FREQ=YEARLY'
+        : mode === 'monthly'
+        ? 'RRULE:FREQ=MONTHLY'
+        : '';
+
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${entry.id}@boyoshkhata.app`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${toICSDate(target)}`,
+      `DTEND;VALUE=DATE:${toICSDate(end)}`,
+      ...(rrule ? [rrule] : []),
+      `SUMMARY:${escapeICS(summary)}`,
+      `DESCRIPTION:${desc}`
+    );
+    if (d7) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeICS(summary)}`, 'TRIGGER:-P7D', 'END:VALARM');
+    }
+    if (d1) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeICS(summary)}`, 'TRIGGER:-P1D', 'END:VALARM');
+    }
+    if (d0) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeICS(summary)}`, `TRIGGER:PT${hour}H`, 'END:VALARM');
+    }
+    lines.push('END:VEVENT');
+  }
+
+  if (added === 0) return false;
+  lines.push('END:VCALENDAR');
+
+  try {
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `all-reminders-${toDateInputValue(getTodayDate())}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function downloadGoalICS(
+  goal: { id: string; title: string; targetDate: string },
+  lang: Lang
+): boolean {
+  const target = parseLocalDate(goal.targetDate);
+  if (!target) return false;
+  const end = new Date(target.getFullYear(), target.getMonth(), target.getDate() + 1);
+  const summary = escapeICS(goal.title);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Age Calculator//Goal Countdown//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:goal-${goal.id}@boyoshkhata.app`,
+    `DTSTAMP:${toICSDate(getTodayDate())}T090000Z`,
+    `DTSTART;VALUE=DATE:${toICSDate(target)}`,
+    `DTEND;VALUE=DATE:${toICSDate(end)}`,
+    `SUMMARY:${summary}`,
+    `DESCRIPTION:${escapeICS(lang === 'bn' ? 'টার্গেট কাউন্টডাউন' : 'Target Countdown')}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${summary}`,
+    'TRIGGER:-P1D',
+    'END:VALARM',
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${summary}`,
+    'TRIGGER:PT9H',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  try {
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `countdown-${toDateInputValue(target)}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function requestBrowserNotificationPermission(): Promise<
+  'granted' | 'denied' | 'unsupported'
+> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported';
+  }
+  try {
+    const res = await Notification.requestPermission();
+    return res === 'granted' ? 'granted' : 'denied';
+  } catch {
+    return 'unsupported';
+  }
+}
+

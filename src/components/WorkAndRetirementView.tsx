@@ -3,10 +3,13 @@ import { Briefcase, CalendarCheck } from 'lucide-react';
 import { Lang } from '../types';
 import {
   calcRetirement,
-  calcWorkingDays,
   getTodayDate,
   toDateInputValue,
 } from '../utils/ageCalc';
+import {
+  GLOBAL_HOLIDAY_COUNTRIES,
+  calcWorkingDaysWithHolidays,
+} from '../utils/globalTools';
 import {
   formatDisplayDate,
   formatNumber,
@@ -49,6 +52,7 @@ export function WorkAndRetirementView({
   const [weekendPreset, setWeekendPreset] = useState<string>(
     lang === 'bn' ? 'friSat' : 'intl'
   );
+  const [countryCode, setCountryCode] = useState<string>(lang === 'bn' ? 'BD' : 'US');
 
   const weekendIndices =
     WEEKEND_OPTIONS.find((w) => w.id === weekendPreset)?.days || [6, 0];
@@ -59,9 +63,11 @@ export function WorkAndRetirementView({
   );
 
   const workResult = useMemo(
-    () => calcWorkingDays(workStart, workEnd, weekendIndices),
-    [workStart, workEnd, weekendIndices]
+    () => calcWorkingDaysWithHolidays(workStart, workEnd, weekendIndices, countryCode),
+    [workStart, workEnd, weekendIndices, countryCode]
   );
+
+  const selectedCountry = GLOBAL_HOLIDAY_COUNTRIES.find((c) => c.code === countryCode);
 
   return (
     <div className="space-y-6 animate-panel">
@@ -271,18 +277,44 @@ export function WorkAndRetirementView({
                 ))}
               </div>
             </div>
+
+            <div>
+              <label
+                htmlFor="work-country"
+                className="block text-xs font-medium text-slate-500 mb-1.5"
+              >
+                {t(lang, 'সরকারি ছুটি বাদ দিন (দেশ অনুযায়ী)', 'Subtract Public Holidays (by Country)')}
+              </label>
+              <select
+                id="work-country"
+                value={countryCode}
+                onChange={(e) => {
+                  const nextCode = e.target.value;
+                  setCountryCode(nextCode);
+                  const found = GLOBAL_HOLIDAY_COUNTRIES.find((c) => c.code === nextCode);
+                  if (found) setWeekendPreset(found.defaultWeekend);
+                }}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
+              >
+                {GLOBAL_HOLIDAY_COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {lang === 'bn' ? c.nameBn : c.nameEn}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
         <div className="lg:col-span-7">
           {workResult ? (
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
-              <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                 <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
                   <div className="text-xs font-medium text-slate-500">
                     {t(lang, 'কর্মদিবস', 'Working')}
                   </div>
-                  <div className="text-3xl sm:text-4xl font-bold text-navy-800 tabular-nums mt-1">
+                  <div className="text-2xl sm:text-3xl font-bold text-navy-800 tabular-nums mt-1">
                     {formatNumber(workResult.workingDays, lang)}
                   </div>
                 </div>
@@ -290,25 +322,56 @@ export function WorkAndRetirementView({
                   <div className="text-xs font-medium text-slate-500">
                     {t(lang, 'সাপ্তাহিক ছুটি', 'Weekends')}
                   </div>
-                  <div className="text-3xl sm:text-4xl font-bold text-slate-900 tabular-nums mt-1">
+                  <div className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1">
                     {formatNumber(workResult.weekendDays, lang)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
+                  <div className="text-xs font-medium text-slate-500">
+                    {t(lang, 'সরকারি ছুটি', 'Holidays')}
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1">
+                    {formatNumber(workResult.holidayDaysOnWorkdays, lang)}
                   </div>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
                   <div className="text-xs font-medium text-slate-500">
                     {t(lang, 'মোট দিন', 'Total Days')}
                   </div>
-                  <div className="text-3xl sm:text-4xl font-bold text-slate-900 tabular-nums mt-1">
+                  <div className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1">
                     {formatNumber(workResult.totalDaysInclusive, lang)}
                   </div>
                 </div>
               </div>
-              <p className="text-xs text-slate-500 mt-4">
-                {t(
-                  lang,
-                  'নোট: শুরু ও শেষের তারিখসহ হিসাব করা হয়েছে। সরকারি সাধারণ বা নির্বাহী ছুটি এখানে অন্তর্ভুক্ত নয়।',
-                  'Note: Both start and end dates are included. Public holidays are not deducted automatically.'
-                )}
+
+              {workResult.matchedHolidays.length > 0 && (
+                <div className="rounded-xl bg-slate-50 border border-slate-100 p-3.5 space-y-1.5">
+                  <div className="text-xs font-semibold text-slate-700">
+                    {t(lang, 'এই সময়ে পড়া সরকারি ছুটিসমূহ:', 'Public holidays in this range:')}
+                  </div>
+                  <ul className="divide-y divide-slate-200/60 max-h-36 overflow-y-auto text-xs">
+                    {workResult.matchedHolidays.map((h) => (
+                      <li key={h.dateStr} className="py-1.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-800 truncate">{h.name}</span>
+                        <span className="text-slate-500 tabular-nums shrink-0">{h.dateStr}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <p className="text-xs text-slate-500 leading-relaxed">
+                {selectedCountry?.hasLunarNote
+                  ? t(
+                      lang,
+                      'নোট: শুরু ও শেষের তারিখসহ হিসাব করা হয়েছে। নির্ধারিত ও নিয়মভিত্তিক সরকারি ছুটি বাদ দেওয়া হয়েছে; চাঁদনির্ভর (ঈদ/চন্দ্রবর্ষ) ছুটি স্থানীয় ঘোষণার ওপর ভিত্তি করে আলাদাভাবে যোগ হতে পারে।',
+                      'Note: Fixed and rule-based public holidays are deducted automatically. Lunar-based holidays (e.g. Eid, Lunar New Year) vary locally and are not auto-subtracted.'
+                    )
+                  : t(
+                      lang,
+                      'নোট: শুরু ও শেষের তারিখসহ সাপ্তাহিক ও নির্ধারিত সরকারি ছুটি বাদ দিয়ে হিসাব করা হয়েছে।',
+                      'Note: Both start and end dates are included, with weekends and national fixed/rule-based holidays deducted.'
+                    )}
               </p>
             </div>
           ) : null}

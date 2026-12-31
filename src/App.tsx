@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Cake, Calculator, ClipboardList, Menu, Moon, Sun } from 'lucide-react';
 import { AgeCalculatorView } from './components/AgeCalculatorView';
 import { DrawerToolsModal } from './components/DrawerToolsModal';
@@ -18,12 +18,16 @@ import {
   CalcMode,
   DrawerToolId,
   FontScale,
+  FullBackupPayload,
+  GoalCountdown,
   HistoryEntry,
   Lang,
+  ReminderPrefs,
   SavedBirthday,
   TabId,
   ThemeMode,
   UserProfile,
+  VisaTrip,
 } from './types';
 import { getTodayDate, parseLocalDate, toDateInputValue } from './utils/ageCalc';
 import { t, toLocalDigits } from './utils/i18n';
@@ -34,6 +38,7 @@ import {
 } from './services/admob';
 import { syncNativeReminder } from './services/notifications';
 import appLogo from './assets/images/app-logo.png';
+import { AdLoadingSkeletons } from './components/AdLoadingSkeleton';
 
 const STORAGE_KEYS = {
   lang: 'boyosh_khata_lang',
@@ -44,6 +49,18 @@ const STORAGE_KEYS = {
   history: 'boyosh_khata_history',
   lastBackup: 'boyosh_khata_last_backup',
   profile: 'boyosh_khata_profile',
+  goals: 'boyosh_khata_goals',
+  visaTrips: 'boyosh_khata_visa_trips',
+  babyChecked: 'boyosh_khata_baby_checked',
+  reminderPrefs: 'boyosh_khata_reminder_prefs',
+};
+
+const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
+  enabled: true,
+  daysBefore7: true,
+  daysBefore1: true,
+  sameDay: true,
+  hour: 9,
 };
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -106,6 +123,20 @@ export default function App() {
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<DrawerToolId | null>(null);
+
+  const [goals, setGoals] = useState<GoalCountdown[]>(() =>
+    readStorage<GoalCountdown[]>(STORAGE_KEYS.goals, [])
+  );
+  const [visaTrips, setVisaTrips] = useState<VisaTrip[]>(() =>
+    readStorage<VisaTrip[]>(STORAGE_KEYS.visaTrips, [])
+  );
+  const [babyChecked, setBabyChecked] = useState<Record<string, string[]>>(() =>
+    readStorage<Record<string, string[]>>(STORAGE_KEYS.babyChecked, {})
+  );
+  const [reminderPrefs, setReminderPrefs] = useState<ReminderPrefs>(() =>
+    readStorage<ReminderPrefs>(STORAGE_KEYS.reminderPrefs, DEFAULT_REMINDER_PREFS)
+  );
+  const globalImportRef = useRef<HTMLInputElement>(null);
 
   const [toast, setToast] = useState<string | null>(null);
   const [showSplash, setShowSplash] = useState(true);
@@ -182,6 +213,38 @@ export default function App() {
       // Ignore storage errors
     }
   }, [userProfile]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.goals, JSON.stringify(goals));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [goals]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.visaTrips, JSON.stringify(visaTrips));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [visaTrips]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.babyChecked, JSON.stringify(babyChecked));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [babyChecked]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.reminderPrefs, JSON.stringify(reminderPrefs));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [reminderPrefs]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -263,22 +326,39 @@ export default function App() {
   }, []);
 
   const handleExportBackup = useCallback(() => {
-    if (birthdays.length === 0) return;
     const todayStr = toDateInputValue(getTodayDate());
-    const blob = new Blob([JSON.stringify(birthdays, null, 2)], {
+    const payload: FullBackupPayload = {
+      version: 2,
+      exportedAt: Date.now(),
+      birthdays,
+      goals,
+      visaTrips,
+      babyChecked,
+      reminderPrefs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `my-dates-backup-${todayStr}.json`;
+    a.download = `age-calculator-backup-${todayStr}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     window.setTimeout(() => URL.revokeObjectURL(url), 10000);
     setLastBackupAt(Date.now());
-    showToast(t(lang, 'ব্যাকআপ ফাইল ডাউনলোড হয়েছে', 'Backup downloaded'));
-  }, [birthdays, lang, showToast]);
+    showToast(t(lang, 'সম্পূর্ণ ব্যাকআপ ফাইল ডাউনলোড হয়েছে', 'Full backup downloaded'));
+  }, [birthdays, goals, visaTrips, babyChecked, reminderPrefs, lang, showToast]);
+
+  const handleToggleBabyCheck = useCallback((dobKey: string, itemId: string) => {
+    setBabyChecked((prev) => {
+      const current = new Set(prev[dobKey] || []);
+      if (current.has(itemId)) current.delete(itemId);
+      else current.add(itemId);
+      return { ...prev, [dobKey]: Array.from(current) };
+    });
+  }, []);
 
   const handleLoadProfileInCalculator = useCallback((profile: UserProfile) => {
     setPersonName(profile.name);
@@ -349,10 +429,27 @@ export default function App() {
     showToast(t(lang, 'তালিকা থেকে মুছে ফেলা হয়েছে', 'Removed from My Dates'));
   };
 
-  const handleImportBirthdays = (imported: SavedBirthday[]) => {
+  const handleImportBirthdays = (rawPayload: unknown) => {
+    const isV2 =
+      rawPayload !== null &&
+      typeof rawPayload === 'object' &&
+      !Array.isArray(rawPayload) &&
+      Array.isArray((rawPayload as FullBackupPayload).birthdays);
+
+    const incomingBirthdays = Array.isArray(rawPayload)
+      ? (rawPayload as SavedBirthday[])
+      : isV2
+      ? (rawPayload as FullBackupPayload).birthdays
+      : null;
+
+    if (!incomingBirthdays) {
+      showToast(t(lang, 'সঠিক ব্যাকআপ ফাইল নির্বাচন করুন', 'Invalid backup file'));
+      return;
+    }
+
     setBirthdays((prev) => {
       const seen = new Set(prev.map((b) => `${b.name.toLowerCase()}|${b.dob}`));
-      const fresh = imported.filter(
+      const fresh = incomingBirthdays.filter(
         (b) =>
           b &&
           typeof b.name === 'string' &&
@@ -362,12 +459,34 @@ export default function App() {
       showToast(
         t(
           lang,
-          `${toLocalDigits(fresh.length, 'bn')}টি নতুন তারিখ যুক্ত হয়েছে`,
-          `Imported ${fresh.length} new date(s)`
+          `${toLocalDigits(fresh.length, 'bn')}টি নতুন তারিখ রিস্টোর হয়েছে`,
+          `Restored ${fresh.length} new date(s)`
         )
       );
       return [...fresh, ...prev];
     });
+
+    if (isV2) {
+      const v2 = rawPayload as FullBackupPayload;
+      if (Array.isArray(v2.goals)) {
+        setGoals((prev) => {
+          const ids = new Set(prev.map((g) => g.id));
+          return [...v2.goals!.filter((g) => g && typeof g.title === 'string' && !ids.has(g.id)), ...prev];
+        });
+      }
+      if (Array.isArray(v2.visaTrips)) {
+        setVisaTrips((prev) => {
+          const ids = new Set(prev.map((tr) => tr.id));
+          return [...v2.visaTrips!.filter((tr) => tr && tr.entryDate && tr.exitDate && !ids.has(tr.id)), ...prev];
+        });
+      }
+      if (v2.babyChecked && typeof v2.babyChecked === 'object') {
+        setBabyChecked((prev) => ({ ...v2.babyChecked, ...prev }));
+      }
+      if (v2.reminderPrefs && typeof v2.reminderPrefs === 'object') {
+        setReminderPrefs((prev) => ({ ...prev, ...v2.reminderPrefs }));
+      }
+    }
   };
 
   const handleOpenInCalculator = (entry: SavedBirthday) => {
@@ -559,8 +678,11 @@ export default function App() {
           <SavedBirthdaysView
             lang={lang}
             birthdays={birthdays}
+            reminderPrefs={reminderPrefs}
             lastBackupAt={lastBackupAt}
             onBackupDone={() => setLastBackupAt(Date.now())}
+            onExportFullBackup={handleExportBackup}
+            onOpenTool={setActiveTool}
             onOpenGreetingCard={handleOpenGreetingCard}
             onAdd={handleAddBirthday}
             onUpdate={handleUpdateBirthday}
@@ -639,6 +761,9 @@ export default function App() {
         </div>
       </nav>
 
+      {/* Real-state Ad Loading Skeletons (native APK only while ads load) */}
+      <AdLoadingSkeletons lang={lang} />
+
       {/* Non-blocking Toast feedback */}
       {toast && (
         <div
@@ -702,12 +827,45 @@ export default function App() {
         onNotify={showToast}
       />
 
+      {/* Hidden global JSON import input triggered from Reminders modal */}
+      <input
+        ref={globalImportRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          try {
+            const parsed = JSON.parse(await file.text());
+            handleImportBirthdays(parsed);
+          } catch {
+            showToast(t(lang, 'সঠিক ব্যাকআপ ফাইল নির্বাচন করুন', 'Invalid backup file'));
+          }
+        }}
+      />
+
       {/* Drawer Extra Tools Modal */}
       {activeTool && (
         <DrawerToolsModal
           tool={activeTool}
           lang={lang}
           defaultDob={userProfile?.dob || dob}
+          birthdays={birthdays}
+          userProfile={userProfile}
+          goals={goals}
+          visaTrips={visaTrips}
+          babyChecked={babyChecked}
+          reminderPrefs={reminderPrefs}
+          onSaveGoals={setGoals}
+          onSaveVisaTrips={setVisaTrips}
+          onToggleBabyCheck={handleToggleBabyCheck}
+          onSaveReminderPrefs={setReminderPrefs}
+          onQuickAddBirthday={handleAddBirthday}
+          onExportFullBackup={handleExportBackup}
+          onTriggerImportBackup={() => globalImportRef.current?.click()}
+          onNotify={showToast}
           onClose={() => setActiveTool(null)}
         />
       )}

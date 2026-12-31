@@ -1,17 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Baby,
+  Bell,
   Briefcase,
   CalendarSync,
   Check,
   ChevronDown,
+  Flag,
   Globe,
   HelpCircle,
   Moon,
+  PawPrint,
+  Plane,
   Sun,
+  Timer,
+  Users,
   X,
 } from 'lucide-react';
-import { DrawerToolId, Lang } from '../types';
+import {
+  DrawerToolId,
+  GoalCountdown,
+  Lang,
+  ReminderPrefs,
+  SavedBirthday,
+  UserProfile,
+  VisaTrip,
+} from '../types';
 import {
   calculateAge,
   getTodayDate,
@@ -41,11 +55,36 @@ import {
 import { DateSelectorBar } from './DateSelectorBar';
 import { PremiumGate } from './PremiumGate';
 import { NativeAdSlot } from './NativeAdSlot';
+import {
+  BabyTrackerPanel,
+  FamilyTreePanel,
+  MilestonesPanel,
+  PetAgePanel,
+} from './GlobalLifeTools';
+import {
+  GoalCountdownsPanel,
+  ReminderSettingsPanel,
+  VisaCounterPanel,
+} from './GlobalProTools';
 
 interface DrawerToolsModalProps {
   tool: DrawerToolId;
   lang: Lang;
   defaultDob: string;
+  birthdays: SavedBirthday[];
+  userProfile: UserProfile | null;
+  goals: GoalCountdown[];
+  visaTrips: VisaTrip[];
+  babyChecked: Record<string, string[]>;
+  reminderPrefs: ReminderPrefs;
+  onSaveGoals: (goals: GoalCountdown[]) => void;
+  onSaveVisaTrips: (trips: VisaTrip[]) => void;
+  onToggleBabyCheck: (dobKey: string, itemId: string) => void;
+  onSaveReminderPrefs: (prefs: ReminderPrefs) => void;
+  onQuickAddBirthday: (entry: Omit<SavedBirthday, 'id' | 'createdAt'>) => void;
+  onExportFullBackup: () => void;
+  onTriggerImportBackup: () => void;
+  onNotify: (msg: string) => void;
   onClose: () => void;
 }
 
@@ -86,6 +125,20 @@ export function DrawerToolsModal({
   tool,
   lang,
   defaultDob,
+  birthdays,
+  userProfile,
+  goals,
+  visaTrips,
+  babyChecked,
+  reminderPrefs,
+  onSaveGoals,
+  onSaveVisaTrips,
+  onToggleBabyCheck,
+  onSaveReminderPrefs,
+  onQuickAddBirthday,
+  onExportFullBackup,
+  onTriggerImportBackup,
+  onNotify,
   onClose,
 }: DrawerToolsModalProps) {
   const todayDate = getTodayDate();
@@ -119,6 +172,41 @@ export function DrawerToolsModal({
       titleBn: 'বিশ্ব সময় (World Time)',
       titleEn: 'World Time',
       Icon: Globe,
+    },
+    milestones: {
+      titleBn: 'লাইফ মাইলস্টোন টাইমলাইন',
+      titleEn: 'Life Milestones Timeline',
+      Icon: Flag,
+    },
+    family: {
+      titleBn: 'ফ্যামিলি এজ ট্রি (বয়স তুলনা)',
+      titleEn: 'Family Age Tree',
+      Icon: Users,
+    },
+    baby: {
+      titleBn: 'বেবি এজ ও মাইলস্টোন ট্র্যাকার',
+      titleEn: 'Baby Age & Milestones',
+      Icon: Baby,
+    },
+    pet: {
+      titleBn: 'পেট এজ কনভার্টার (কুকুর ও বিড়াল)',
+      titleEn: 'Pet Age Converter',
+      Icon: PawPrint,
+    },
+    visa: {
+      titleBn: 'শেনজেন / ভিসা ডে-কাউন্টার (90/180)',
+      titleEn: 'Visa / Schengen Day Counter',
+      Icon: Plane,
+    },
+    countdowns: {
+      titleBn: 'লাইভ ইভেন্ট ও গোল কাউন্টডাউন',
+      titleEn: 'Live Goal Countdowns',
+      Icon: Timer,
+    },
+    reminders: {
+      titleBn: 'রিমাইন্ডার, ক্যালেন্ডার (.ics) ও ব্যাকআপ',
+      titleEn: 'Reminders, .ics & Backup',
+      Icon: Bell,
     },
     faq: {
       titleBn: 'সাধারণ প্রশ্ন ও সহায়তা (FAQ)',
@@ -205,6 +293,63 @@ export function DrawerToolsModal({
               <WorldTimePanel lang={lang} />
               <NativeAdSlot placementId="drawer_world_time" height={100} />
             </div>
+          )}
+          {tool === 'milestones' && (
+            <MilestonesPanel lang={lang} defaultDob={defaultDob} />
+          )}
+          {tool === 'family' && (
+            <FamilyTreePanel
+              lang={lang}
+              birthdays={birthdays}
+              userProfile={userProfile}
+              onQuickAddBirthday={onQuickAddBirthday}
+              onNotify={onNotify}
+            />
+          )}
+          {tool === 'baby' && (
+            <BabyTrackerPanel
+              lang={lang}
+              babyChecked={babyChecked}
+              onToggleBabyCheck={onToggleBabyCheck}
+            />
+          )}
+          {tool === 'pet' && <PetAgePanel lang={lang} />}
+          {tool === 'visa' && (
+            <PremiumGate
+              lang={lang}
+              featureKey="visa"
+              compact
+              titleBn="শেনজেন / ভিসা ডে-কাউন্টার (90/180)"
+              titleEn="Schengen / Visa Day Counter"
+              descriptionBn="রোলিং ১৮০ দিনের মধ্যে ব্যবহৃত ও বাকি দিন এবং পরবর্তী নিরাপদ প্রবেশের তারিখ হিসাব করুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Track rolling 180-day stays, remaining days, and safe re-entry dates. Watch a short video to open."
+            >
+              <VisaCounterPanel
+                lang={lang}
+                trips={visaTrips}
+                onSaveTrips={onSaveVisaTrips}
+                onNotify={onNotify}
+              />
+            </PremiumGate>
+          )}
+          {tool === 'countdowns' && (
+            <GoalCountdownsPanel
+              lang={lang}
+              goals={goals}
+              onSaveGoals={onSaveGoals}
+              onNotify={onNotify}
+            />
+          )}
+          {tool === 'reminders' && (
+            <ReminderSettingsPanel
+              lang={lang}
+              prefs={reminderPrefs}
+              onSavePrefs={onSaveReminderPrefs}
+              birthdays={birthdays}
+              onExportFullBackup={onExportFullBackup}
+              onTriggerImport={onTriggerImportBackup}
+              onNotify={onNotify}
+            />
           )}
           {tool === 'faq' && (
             <div className="space-y-4">

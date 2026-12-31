@@ -12,7 +12,54 @@ export type ThemeMode = 'light' | 'dark';
 
 export type FontScale = 'normal' | 'large';
 
-export type DrawerToolId = 'converter' | 'service' | 'edd' | 'worldTime' | 'faq';
+export type DrawerToolId =
+  | 'converter'
+  | 'service'
+  | 'edd'
+  | 'worldTime'
+  | 'milestones'
+  | 'family'
+  | 'baby'
+  | 'pet'
+  | 'visa'
+  | 'countdowns'
+  | 'reminders'
+  | 'faq';
+
+export type GoalCategory = 'exam' | 'wedding' | 'travel' | 'launch' | 'other';
+
+export interface GoalCountdown {
+  id: string;
+  title: string;
+  targetDate: string; // YYYY-MM-DD
+  category: GoalCategory;
+  createdAt: number;
+}
+
+export interface VisaTrip {
+  id: string;
+  label?: string;
+  entryDate: string; // YYYY-MM-DD
+  exitDate: string; // YYYY-MM-DD
+}
+
+export interface ReminderPrefs {
+  enabled: boolean;
+  daysBefore7: boolean;
+  daysBefore1: boolean;
+  sameDay: boolean;
+  hour: number; // 0-23
+}
+
+export interface FullBackupPayload {
+  version: 2;
+  exportedAt: number;
+  birthdays: SavedBirthday[];
+  goals?: GoalCountdown[];
+  visaTrips?: VisaTrip[];
+  babyChecked?: Record<string, string[]>;
+  reminderPrefs?: ReminderPrefs;
+}
 
 export interface UserProfile {
   name: string;

@@ -20,7 +20,9 @@ export type PremiumFeatureKey =
   | 'service'
   | 'edd'
   | 'planetary'
-  | 'premium_card';
+  | 'premium_card'
+  | 'visa'
+  | 'story_poster';
 
 export type RewardType = PremiumFeatureKey;
 
@@ -117,12 +119,35 @@ const ACTIONS_BEFORE_INTERSTITIAL = 3;
 const INTERSTITIAL_COOLDOWN_MS = 60_000; // 60 seconds
 const APP_OPEN_COOLDOWN_MS = 5 * 60_000; // 5 minutes
 
+export interface AdLoadingState {
+  bannerLoading: boolean;
+  interstitialLoading: boolean;
+}
+
 let initialized = false;
 let bannerVisible = false;
 let actionCount = 0;
 let lastInterstitialAt = 0;
 let lastAppOpenAt = 0;
 let loadedAppOpenId: string | undefined;
+let adLoadingState: AdLoadingState = {
+  bannerLoading: false,
+  interstitialLoading: false,
+};
+const loadingListeners = new Set<(state: AdLoadingState) => void>();
+
+function updateAdLoading(patch: Partial<AdLoadingState>): void {
+  adLoadingState = { ...adLoadingState, ...patch };
+  loadingListeners.forEach((cb) => cb(adLoadingState));
+}
+
+export function onAdLoadingChange(cb: (state: AdLoadingState) => void): () => void {
+  loadingListeners.add(cb);
+  cb(adLoadingState);
+  return () => {
+    loadingListeners.delete(cb);
+  };
+}
 
 function getPlugin(): CapacitorAdMobPlugin | null {
   if (!ADMOB_ENABLED || typeof window === 'undefined') return null;
@@ -208,6 +233,7 @@ export async function initAdMob(): Promise<boolean> {
   if (initialized) return bannerVisible;
 
   try {
+    updateAdLoading({ bannerLoading: true });
     await admob.initialize({
       initializeForTesting: IS_TESTING,
     });
@@ -237,6 +263,8 @@ export async function initAdMob(): Promise<boolean> {
       } catch {
         bannerVisible = false;
       }
+    } finally {
+      updateAdLoading({ bannerLoading: false });
     }
 
     await Promise.allSettled([
@@ -250,6 +278,7 @@ export async function initAdMob(): Promise<boolean> {
 
     return bannerVisible;
   } catch {
+    updateAdLoading({ bannerLoading: false });
     return false;
   }
 }
@@ -308,12 +337,15 @@ export async function recordActionAndMaybeShowInterstitial(): Promise<void> {
   try {
     actionCount = 0;
     lastInterstitialAt = now;
+    updateAdLoading({ interstitialLoading: true });
     await admob.showInterstitial();
+    updateAdLoading({ interstitialLoading: false });
     await admob.prepareInterstitial({
       adId: AD_IDS.interstitial,
       isTesting: IS_TESTING,
     });
   } catch {
+    updateAdLoading({ interstitialLoading: false });
     // Never block user flow if ad fails
   }
 }
@@ -336,17 +368,20 @@ export async function showRewardedAdFor(
   }
 
   try {
+    updateAdLoading({ interstitialLoading: true });
     await admob.prepareRewardVideoAd({
       adId: AD_IDS.rewarded,
       isTesting: IS_TESTING,
     });
     const reward = await admob.showRewardVideoAd();
+    updateAdLoading({ interstitialLoading: false });
     void preloadRewarded(admob);
     if (!reward) {
       return 'failed';
     }
     return 'rewarded';
   } catch {
+    updateAdLoading({ interstitialLoading: false });
     return 'failed';
   }
 }

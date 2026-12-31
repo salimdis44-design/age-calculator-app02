@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Download, Lock, PlayCircle, Share2, Sparkles, X } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Copy, Download, Lock, PlayCircle, QrCode, Share2, Sparkles, X } from 'lucide-react';
 import { Lang } from '../types';
 import { WISH_CATEGORIES, WishCategory, getWishesForCategory } from '../data/wishes';
 import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
-import { formatDisplayDate, t, toLocalDigits } from '../utils/i18n';
+import { formatDisplayDate, formatNumber, t, toLocalDigits } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
 import {
   isNativeAdMobAvailable,
@@ -143,12 +144,14 @@ export function GreetingCardModal({
   onClose,
   onNotify,
 }: GreetingCardModalProps) {
+  const [cardFormat, setCardFormat] = useState<'classic' | 'story'>('classic');
   const [themeId, setThemeId] = useState<string>('navy');
   const [category, setCategory] = useState<WishCategory>('friend');
   const [recipientName, setRecipientName] = useState(initialName);
   const wishes = useMemo(() => getWishesForCategory(category, lang), [category, lang]);
   const [message, setMessage] = useState(() => getWishesForCategory('friend', lang)[0] || '');
   const [showMeta, setShowMeta] = useState(true);
+  const [showQr, setShowQr] = useState(true);
   const [premiumUnlocked, setPremiumUnlocked] = useState(false);
   const [loadingReward, setLoadingReward] = useState(false);
   const [hideBrandFooter, setHideBrandFooter] = useState(false);
@@ -170,90 +173,191 @@ export function GreetingCardModal({
   };
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const width = 960;
-    const height = 620;
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    let cancelled = false;
+    const draw = async () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const isStory = cardFormat === 'story';
+      const width = isStory ? 1080 : 960;
+      const height = isStory ? 1920 : 620;
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-    // Gradient background
-    const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, theme.bgStart);
-    grad.addColorStop(1, theme.bgEnd);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, theme.bgStart);
+      grad.addColorStop(1, theme.bgEnd);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
 
-    // Minimalist decorative rings
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(width - 90, 95, 130, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(100, height - 80, 110, 0, Math.PI * 2);
-    ctx.stroke();
+      // Decorative rings
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = isStory ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(width - 90, isStory ? 180 : 95, isStory ? 260 : 130, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(100, height - (isStory ? 220 : 80), isStory ? 220 : 110, 0, Math.PI * 2);
+      ctx.stroke();
 
-    // Inner glass panel
-    ctx.fillStyle = theme.cardBg;
-    ctx.beginPath();
-    ctx.roundRect(52, 52, width - 104, height - 104, 28);
-    ctx.fill();
+      const fontStack = '"Hind Siliguri", "Outfit", system-ui, sans-serif';
+      const cleanName = recipientName.trim() || (lang === 'bn' ? 'প্রিয়জন' : 'Dear Friend');
 
-    // Accent strip
-    ctx.fillStyle = theme.accent;
-    ctx.fillRect(width / 2 - 48, 96, 96, 4);
+      if (!isStory) {
+        ctx.fillStyle = theme.cardBg;
+        ctx.beginPath();
+        ctx.roundRect(52, 52, width - 104, height - 104, 28);
+        ctx.fill();
 
-    const fontStack = '"Hind Siliguri", "Outfit", system-ui, sans-serif';
-    ctx.textAlign = 'center';
+        ctx.fillStyle = theme.accent;
+        ctx.fillRect(width / 2 - 48, 96, 96, 4);
 
-    // Top header
-    ctx.fillStyle = theme.mutedColor;
-    ctx.font = `600 24px ${fontStack}`;
-    ctx.fillText(
-      lang === 'bn' ? 'শুভ জন্মদিন!' : 'Happy Birthday!',
-      width / 2,
-      146
-    );
+        ctx.textAlign = 'center';
+        ctx.fillStyle = theme.mutedColor;
+        ctx.font = `600 24px ${fontStack}`;
+        ctx.fillText(lang === 'bn' ? 'শুভ জন্মদিন!' : 'Happy Birthday!', width / 2, 146);
 
-    // Recipient name
-    const cleanName = recipientName.trim() || (lang === 'bn' ? 'প্রিয়জন' : 'Dear Friend');
-    ctx.fillStyle = theme.titleColor;
-    ctx.font = `700 58px ${fontStack}`;
-    ctx.fillText(cleanName, width / 2, 222);
+        ctx.fillStyle = theme.titleColor;
+        ctx.font = `700 58px ${fontStack}`;
+        ctx.fillText(cleanName, width / 2, 222);
 
-    // Message wrapped neatly
-    ctx.fillStyle = theme.textColor;
-    ctx.font = `500 28px ${fontStack}`;
-    const lines = wrapLines(ctx, message, width - 220, 4);
-    const startY = 296;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, width / 2, startY + idx * 42);
-    });
+        ctx.fillStyle = theme.textColor;
+        ctx.font = `500 28px ${fontStack}`;
+        const lines = wrapLines(ctx, message, width - 220, 4);
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, width / 2, 296 + idx * 42);
+        });
 
-    // Optional date / age footer
-    if (showMeta && ageInfo?.isValid) {
-      ctx.fillStyle = 'rgba(255,255,255,0.2)';
-      ctx.fillRect(140, 468, width - 280, 1);
+        if (showMeta && ageInfo?.isValid) {
+          ctx.fillStyle = 'rgba(255,255,255,0.2)';
+          ctx.fillRect(140, 468, width - 280, 1);
+          ctx.fillStyle = theme.mutedColor;
+          ctx.font = `500 21px ${fontStack}`;
+          const ageLabel =
+            lang === 'bn'
+              ? `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'bn')}তম জন্মদিন · ${formatDisplayDate(ageInfo.dob, 'bn')}`
+              : `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'en')}th Birthday · ${formatDisplayDate(ageInfo.dob, 'en')}`;
+          ctx.fillText(ageLabel, width / 2, 506);
+        }
 
+        if (!hideBrandFooter) {
+          ctx.fillStyle = 'rgba(255,255,255,0.6)';
+          ctx.font = `500 18px ${fontStack}`;
+          ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 544);
+        }
+        return;
+      }
+
+      // 9:16 Story & Status Milestone Poster layout
+      ctx.fillStyle = theme.cardBg;
+      ctx.beginPath();
+      ctx.roundRect(72, 110, width - 144, height - 220, 48);
+      ctx.fill();
+
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(width / 2 - 80, 220, 160, 6);
+
+      ctx.textAlign = 'center';
       ctx.fillStyle = theme.mutedColor;
-      ctx.font = `500 21px ${fontStack}`;
-      const ageLabel =
-        lang === 'bn'
-          ? `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'bn')}তম জন্মদিন · ${formatDisplayDate(ageInfo.dob, 'bn')}`
-          : `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'en')}th Birthday · ${formatDisplayDate(ageInfo.dob, 'en')}`;
-      ctx.fillText(ageLabel, width / 2, 506);
-    }
+      ctx.font = `600 36px ${fontStack}`;
+      ctx.fillText(
+        lang === 'bn' ? 'শুভ জন্মদিন ও মাইলস্টোন' : 'BIRTHDAY MILESTONE',
+        width / 2,
+        310
+      );
 
-    // Quiet brand footer (can be hidden cleanly once unlocked / on web)
-    if (!hideBrandFooter) {
-      ctx.fillStyle = 'rgba(255,255,255,0.6)';
-      ctx.font = `500 18px ${fontStack}`;
-      ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 544);
-    }
-  }, [theme, recipientName, message, showMeta, ageInfo, lang, hideBrandFooter]);
+      ctx.fillStyle = theme.titleColor;
+      ctx.font = `700 92px ${fontStack}`;
+      ctx.fillText(cleanName, width / 2, 460);
+
+      if (showMeta && ageInfo?.isValid) {
+        const statsY = 585;
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.roundRect(130, statsY, width - 260, 260, 32);
+        ctx.fill();
+
+        const cols = [
+          {
+            label: lang === 'bn' ? 'বয়স' : 'Years',
+            val: toLocalDigits(ageInfo.ymd.years, lang),
+          },
+          {
+            label: lang === 'bn' ? 'মোট দিন' : 'Total Days',
+            val: formatNumber(ageInfo.totalDays, lang),
+          },
+          {
+            label: lang === 'bn' ? 'আগামী' : 'Next Bday',
+            val: `${toLocalDigits(ageInfo.nextBirthday.daysRemaining, lang)}${lang === 'bn' ? ' দি' : 'd'}`,
+          },
+        ];
+
+        cols.forEach((col, i) => {
+          const cx = 130 + ((width - 260) / 3) * (i + 0.5);
+          ctx.fillStyle = theme.titleColor;
+          ctx.font = `700 62px ${fontStack}`;
+          ctx.fillText(col.val, cx, statsY + 130);
+          ctx.fillStyle = theme.mutedColor;
+          ctx.font = `500 28px ${fontStack}`;
+          ctx.fillText(col.label, cx, statsY + 195);
+        });
+
+        ctx.fillStyle = theme.mutedColor;
+        ctx.font = `500 30px ${fontStack}`;
+        ctx.fillText(formatDisplayDate(ageInfo.dob, lang), width / 2, 920);
+      }
+
+      // Wrapped message
+      ctx.fillStyle = theme.textColor;
+      ctx.font = `500 40px ${fontStack}`;
+      const lines = wrapLines(ctx, message, width - 260, 5);
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, width / 2, 1050 + idx * 60);
+      });
+
+      // Scannable QR Code
+      if (showQr) {
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://age-calculator.app';
+        const qrPayload = `${origin}/?name=${encodeURIComponent(cleanName)}${initialDob ? `&dob=${encodeURIComponent(initialDob)}` : ''}`;
+        try {
+          const qrCanvas = document.createElement('canvas');
+          await QRCode.toCanvas(qrCanvas, qrPayload, {
+            width: 240,
+            margin: 2,
+            color: { dark: '#0a3154', light: '#ffffff' },
+          });
+          if (cancelled) return;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.roundRect(width / 2 - 134, 1410, 268, 268, 24);
+          ctx.fill();
+          ctx.drawImage(qrCanvas, width / 2 - 120, 1424, 240, 240);
+
+          ctx.fillStyle = theme.mutedColor;
+          ctx.font = `500 26px ${fontStack}`;
+          ctx.fillText(
+            lang === 'bn' ? 'স্ক্যান করে বয়স ও মাইলস্টোন দেখুন' : 'Scan to view age & milestones',
+            width / 2,
+            1730
+          );
+        } catch {
+          // Skip QR cleanly if unavailable
+        }
+      }
+
+      if (!hideBrandFooter) {
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.font = `500 24px ${fontStack}`;
+        ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 1785);
+      }
+    };
+
+    void draw();
+    return () => {
+      cancelled = true;
+    };
+  }, [cardFormat, theme, recipientName, message, showMeta, showQr, ageInfo, initialDob, lang, hideBrandFooter]);
 
   const handleUnlockPremium = async () => {
     if (!nativeAdsOn) {
@@ -291,6 +395,10 @@ export function GreetingCardModal({
   };
 
   const exportCard = async (preferShare: boolean) => {
+    if (cardFormat === 'story' && !premiumUnlocked) {
+      await handleUnlockPremium();
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const blob = await new Promise<Blob | null>((resolve) =>
@@ -301,7 +409,10 @@ export function GreetingCardModal({
       return;
     }
 
-    const fileName = 'birthday-greeting-card.png';
+    const fileName =
+      cardFormat === 'story'
+        ? 'milestone-story-poster-9x16.png'
+        : 'birthday-greeting-card.png';
     if (preferShare) {
       try {
         const file = new File([blob], fileName, { type: 'image/png' });
@@ -374,8 +485,39 @@ export function GreetingCardModal({
         </div>
 
         <div className="overflow-y-auto p-5 space-y-5">
+          {/* Format Switcher: Classic Card vs 9:16 Story Poster + QR */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
+            <button
+              type="button"
+              onClick={() => setCardFormat('classic')}
+              className={`min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                cardFormat === 'classic'
+                  ? 'bg-navy-800 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t(lang, 'ক্লাসিক কার্ড (16:10)', 'Classic Card (16:10)')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCardFormat('story')}
+              className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                cardFormat === 'story'
+                  ? 'bg-navy-800 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <QrCode className="w-4 h-4 shrink-0" />
+              {t(lang, 'স্টোরি পোস্টার (9:16)', 'Story + QR (9:16)')}
+            </button>
+          </div>
+
           {/* Live Canvas Preview */}
-          <div className="rounded-2xl overflow-hidden shadow-md border border-slate-200">
+          <div
+            className={`rounded-2xl overflow-hidden shadow-md border border-slate-200 mx-auto ${
+              cardFormat === 'story' ? 'max-w-[280px]' : 'w-full'
+            }`}
+          >
             <canvas ref={canvasRef} className="w-full h-auto block" />
           </div>
 
@@ -529,6 +671,17 @@ export function GreetingCardModal({
                   className="w-4 h-4 accent-navy-800 rounded"
                 />
                 {t(lang, 'কার্ডে বয়স ও জন্ম তারিখ দেখান', 'Show age & birth date on card')}
+              </label>
+            )}
+            {cardFormat === 'story' && (
+              <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showQr}
+                  onChange={(e) => setShowQr(e.target.checked)}
+                  className="w-4 h-4 accent-navy-800 rounded"
+                />
+                {t(lang, 'পোস্টারে QR কোড যুক্ত করুন', 'Include QR code on poster')}
               </label>
             )}
             <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">

@@ -315,6 +315,59 @@ html.dark .bg-navy-800 .bg-white select option {
   animation: splashAuroraDriftAlt 6.5s ease-in-out infinite;
 }
 
+/* Smooth GPU-only Ad Loading Skeleton Effects (Shimmer + Pulse) */
+@keyframes adShimmerSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes adPulseSoft {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ad-shimmer-card {
+  position: relative;
+  overflow: hidden;
+  animation: adPulseSoft 1.8s ease-in-out infinite;
+}
+
+.ad-shimmer-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 100%
+  );
+  animation: adShimmerSlide 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+html.dark .ad-shimmer-card::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(148, 163, 184, 0.2) 50%,
+    transparent 100%
+  );
+}
+
+.ad-pulse-bar {
+  animation: adPulseSoft 1.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-panel,
   .splash-ring,
@@ -326,7 +379,10 @@ html.dark .bg-navy-800 .bg-white select option {
   .splash-text,
   .splash-text-delay,
   .splash-glow,
-  .splash-glow-alt {
+  .splash-glow-alt,
+  .ad-shimmer-card,
+  .ad-shimmer-card::after,
+  .ad-pulse-bar {
     animation: none;
     opacity: 1;
     transform: none;

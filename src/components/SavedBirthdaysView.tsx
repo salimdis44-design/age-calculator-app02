@@ -13,11 +13,20 @@ import {
   Trash2,
   Upload,
   User,
+  Users,
   X,
 } from 'lucide-react';
-import { EventType, Lang, RelationType, SavedBirthday } from '../types';
+import {
+  DrawerToolId,
+  EventType,
+  Lang,
+  RelationType,
+  ReminderPrefs,
+  SavedBirthday,
+} from '../types';
 import { EVENT_TYPE_LABELS } from '../data/wishes';
 import {
+  downloadAllBirthdaysICS,
   downloadEventICS,
   isNativeReminderSupported,
 } from '../services/notifications';
@@ -41,13 +50,16 @@ import { DateSelectorBar } from './DateSelectorBar';
 interface SavedBirthdaysViewProps {
   lang: Lang;
   birthdays: SavedBirthday[];
+  reminderPrefs: ReminderPrefs;
   lastBackupAt: number;
   onBackupDone: () => void;
+  onExportFullBackup: () => void;
+  onOpenTool: (tool: DrawerToolId) => void;
   onOpenGreetingCard: (name?: string, dob?: string) => void;
   onAdd: (entry: Omit<SavedBirthday, 'id' | 'createdAt'>) => void;
   onUpdate: (id: string, entry: Omit<SavedBirthday, 'id' | 'createdAt'>) => void;
   onDelete: (id: string) => void;
-  onImport: (entries: SavedBirthday[]) => void;
+  onImport: (payload: unknown) => void;
   onOpenInCalculator: (entry: SavedBirthday) => void;
   onNotify: (msg: string) => void;
 }
@@ -78,8 +90,11 @@ function getInitials(name: string): string {
 export function SavedBirthdaysView({
   lang,
   birthdays,
+  reminderPrefs,
   lastBackupAt,
   onBackupDone,
+  onExportFullBackup,
+  onOpenTool,
   onOpenGreetingCard,
   onAdd,
   onUpdate,
@@ -112,20 +127,20 @@ export function SavedBirthdaysView({
     Date.now() - lastBackupAt > 30 * 86400_000;
 
   const handleExportBackup = () => {
-    if (birthdays.length === 0) return;
-    const blob = new Blob([JSON.stringify(birthdays, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `my-dates-backup-${todayStr}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    onExportFullBackup();
     onBackupDone();
-    onNotify(t(lang, 'ব্যাকআপ ফাইল ডাউনলোড হয়েছে', 'Backup downloaded'));
+  };
+
+  const handleBulkICSExport = () => {
+    if (downloadAllBirthdaysICS(birthdays, lang, reminderPrefs)) {
+      onNotify(
+        t(
+          lang,
+          'সব জন্মদিন একসাথে .ics ফাইলে ডাউনলোড হয়েছে',
+          'All dates exported to a single .ics file'
+        )
+      );
+    }
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -135,8 +150,10 @@ export function SavedBirthdaysView({
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (!Array.isArray(parsed)) throw new Error('Invalid');
-      onImport(parsed as SavedBirthday[]);
+      if (!parsed || (typeof parsed !== 'object' && !Array.isArray(parsed))) {
+        throw new Error('Invalid');
+      }
+      onImport(parsed);
     } catch {
       onNotify(t(lang, 'সঠিক ব্যাকআপ ফাইল নির্বাচন করুন', 'Invalid backup file'));
     }
@@ -432,16 +449,42 @@ export function SavedBirthdaysView({
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenTool('family')}
+              className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5 text-navy-800" />
+              {t(lang, 'ফ্যামিলি ট্রি', 'Family Tree')}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenTool('reminders')}
+              className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <Bell className="w-3.5 h-3.5 text-navy-800" />
+              {t(lang, 'অ্যালার্ট', 'Alerts')}
+            </button>
             {birthdays.length > 0 && (
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5 text-navy-800" />
-                {t(lang, 'ব্যাকআপ', 'Export')}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleBulkICSExport}
+                  className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5 text-navy-800" />
+                  {t(lang, 'সব .ics', 'All .ics')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-navy-800" />
+                  {t(lang, 'ব্যাকআপ', 'Export')}
+                </button>
+              </>
             )}
             <button
               type="button"

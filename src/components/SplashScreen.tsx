@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Globe } from 'lucide-react';
 import { Lang } from '../types';
 import { t, toLocalDigits } from '../utils/i18n';
-import { PWAInstallButton } from './PWAInstallButton';
 import appLogo from '../assets/images/app-logo.png';
 
 interface SplashScreenProps {
@@ -229,7 +228,6 @@ export function SplashScreen({
 
       {/* Bottom balanced spacer */}
       <div className="relative z-10 w-full px-6 pb-7 sm:pb-8 flex flex-col items-center gap-3 text-center">
-        <PWAInstallButton lang={lang} variant="splash" />
         <p className="text-xs text-sky-200/65">
           {t(
             lang,

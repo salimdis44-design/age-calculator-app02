@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Baby,
+  Bell,
   Briefcase,
   CalendarClock,
   CalendarSync,
@@ -9,19 +10,24 @@ import {
   Copy,
   Crown,
   Download,
+  Flag,
   Globe,
   HelpCircle,
   Mail,
   Moon,
+  PawPrint,
+  Plane,
   Scale,
   Share2,
   Shield,
   Sparkles,
   Sun,
+  Timer,
   Trash2,
   Type,
   Upload,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -42,7 +48,6 @@ import {
 import { formatCompactBirthday, t, toLocalDigits } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
 import { DateSelectorBar } from './DateSelectorBar';
-import { PWAInstallButton } from './PWAInstallButton';
 import appLogo from '../assets/images/app-logo.png';
 
 interface SideDrawerProps {
@@ -63,7 +68,7 @@ interface SideDrawerProps {
   onJumpToCalcMode: (mode: CalcMode) => void;
   onOpenGreetingCard: () => void;
   onExportBackup: () => void;
-  onImportBackup: (entries: SavedBirthday[]) => void;
+  onImportBackup: (payload: unknown) => void;
   onClearHistory: () => void;
   onOpenPrivacy: () => void;
   onNotify: (msg: string) => void;
@@ -156,8 +161,10 @@ export function SideDrawer({
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (!Array.isArray(parsed)) throw new Error('Invalid');
-      onImportBackup(parsed as SavedBirthday[]);
+      if (!parsed || (typeof parsed !== 'object' && !Array.isArray(parsed))) {
+        throw new Error('Invalid');
+      }
+      onImportBackup(parsed);
       onClose();
     } catch {
       onNotify(t(lang, 'সঠিক ব্যাকআপ ফাইল নির্বাচন করুন', 'Invalid backup file'));
@@ -401,6 +408,74 @@ export function SideDrawer({
             />
           </DrawerSection>
 
+          {/* Section 1B: Global Life, Family & Travel Tools */}
+          <DrawerSection title={t(lang, 'গ্লোবাল লাইফ ও ট্রাভেল টুলস', 'Global Life & Travel')}>
+            <DrawerItem
+              Icon={Flag}
+              label={t(lang, 'লাইফ মাইলস্টোন টাইমলাইন', 'Life Milestones')}
+              sub={t(lang, '১০,০০০ দিন ও ১ বিলিয়ন সেকেন্ড', '10k days, 1B seconds & jubilees')}
+              onClick={() => {
+                onClose();
+                onOpenTool('milestones');
+              }}
+            />
+            <DrawerItem
+              Icon={Users}
+              label={t(lang, 'ফ্যামিলি এজ ট্রি', 'Family Age Tree')}
+              sub={t(lang, 'পরিবারের সবার বয়স তুলনা', 'Sorted ages & exact gaps')}
+              onClick={() => {
+                onClose();
+                onOpenTool('family');
+              }}
+            />
+            <DrawerItem
+              Icon={Baby}
+              label={t(lang, 'বেবি এজ ও মাইলস্টোন', 'Baby Age & Milestones')}
+              sub={t(lang, 'সপ্তাহ হিসাব ও WHO সূচি', 'Weeks, WHO growth & vaccines')}
+              onClick={() => {
+                onClose();
+                onOpenTool('baby');
+              }}
+            />
+            <DrawerItem
+              Icon={PawPrint}
+              label={t(lang, 'পেট এজ কনভার্টার', 'Pet Age Converter')}
+              sub={t(lang, 'কুকুর ও বিড়ালের মানবীয় বয়স', 'Dog & cat to human age')}
+              onClick={() => {
+                onClose();
+                onOpenTool('pet');
+              }}
+            />
+            <DrawerItem
+              Icon={Timer}
+              label={t(lang, 'লাইভ গোল কাউন্টডাউন', 'Live Countdowns')}
+              sub={t(lang, 'পরীক্ষা, বিয়ে, ভ্রমণ ও লক্ষ্য', 'Exams, weddings, trips & goals')}
+              onClick={() => {
+                onClose();
+                onOpenTool('countdowns');
+              }}
+            />
+            <DrawerItem
+              Icon={Plane}
+              label={t(lang, 'শেনজেন / ভিসা কাউন্টার', 'Visa Day Counter')}
+              sub={t(lang, '৯০/১৮০ রোলিং উইন্ডো হিসাব', '90/180 rolling-window tracker')}
+              pro
+              onClick={() => {
+                onClose();
+                onOpenTool('visa');
+              }}
+            />
+            <DrawerItem
+              Icon={Bell}
+              label={t(lang, 'রিমাইন্ডার ও .ics ব্যাকআপ', 'Reminders & .ics Export')}
+              sub={t(lang, 'নোটিফিকেশন, ক্যালেন্ডার ও JSON', 'Alerts, bulk .ics & full backup')}
+              onClick={() => {
+                onClose();
+                onOpenTool('reminders');
+              }}
+            />
+          </DrawerSection>
+
           {/* Section 2: Quick Shortcuts */}
           <DrawerSection title={t(lang, 'দ্রুত শর্টকাট', 'Quick Shortcuts')}>
             <DrawerItem
@@ -550,10 +625,6 @@ export function SideDrawer({
                   }}
                 />
               )}
-            </div>
-
-            <div className="pt-1 flex justify-start px-1">
-              <PWAInstallButton lang={lang} variant="inline" />
             </div>
           </DrawerSection>
 
