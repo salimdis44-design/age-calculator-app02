@@ -39,6 +39,8 @@ import {
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
+import { PremiumGate } from './PremiumGate';
+import { NativeAdSlot } from './NativeAdSlot';
 
 interface DrawerToolsModalProps {
   tool: DrawerToolId;
@@ -160,14 +162,56 @@ export function DrawerToolsModal({
         {/* Scrollable Body */}
         <div className="p-5 overflow-y-auto flex-1">
           {tool === 'converter' && (
-            <DateConverterPanel lang={lang} todayStr={todayStr} />
+            <PremiumGate
+              lang={lang}
+              featureKey="converter"
+              compact
+              titleBn="তারিখ কনভার্টার (ইংরেজি ↔ বাংলা ও হিজরি)"
+              titleEn="Multi-Calendar Date Converter"
+              descriptionBn="বাংলা একাডেমির ২০১৯ বর্ষপঞ্জি ও আনুমানিক হিজরি তারিখসহ তাৎক্ষণিক রূপান্তর। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Convert instantly between Gregorian, revised Bangla, and approx. Hijri calendars. Watch a short video to open."
+            >
+              <DateConverterPanel lang={lang} todayStr={todayStr} />
+            </PremiumGate>
           )}
           {tool === 'service' && (
-            <ServiceLengthPanel lang={lang} todayStr={todayStr} defaultDob={defaultDob} />
+            <PremiumGate
+              lang={lang}
+              featureKey="service"
+              compact
+              titleBn="চাকরির মোট মেয়াদ ক্যালকুলেটর"
+              titleEn="Service Length Calculator"
+              descriptionBn="যোগদানের তারিখ থেকে মোট বছর, মাস ও দিন এবং অবসর পর্যন্ত হিসাব করুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Calculate exact job tenure from joining date to any target date. Watch a short video to open."
+            >
+              <ServiceLengthPanel lang={lang} todayStr={todayStr} defaultDob={defaultDob} />
+            </PremiumGate>
           )}
-          {tool === 'edd' && <PregnancyEDDPanel lang={lang} todayStr={todayStr} />}
-          {tool === 'worldTime' && <WorldTimePanel lang={lang} />}
-          {tool === 'faq' && <FaqPanel lang={lang} />}
+          {tool === 'edd' && (
+            <PremiumGate
+              lang={lang}
+              featureKey="edd"
+              compact
+              titleBn="গর্ভকালীন / সম্ভাব্য জন্মতারিখ (EDD)"
+              titleEn="Pregnancy Due Date (EDD)"
+              descriptionBn="সপ্তাহ, ট্রাইমেস্টার ও সম্ভাব্য জন্মতারিখের সাধারণ গাণিতিক হিসাব। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Track estimated due date, gestational weeks, and trimesters. Watch a short video to open."
+            >
+              <PregnancyEDDPanel lang={lang} todayStr={todayStr} />
+            </PremiumGate>
+          )}
+          {tool === 'worldTime' && (
+            <div className="space-y-4">
+              <WorldTimePanel lang={lang} />
+              <NativeAdSlot placementId="drawer_world_time" height={100} />
+            </div>
+          )}
+          {tool === 'faq' && (
+            <div className="space-y-4">
+              <FaqPanel lang={lang} />
+              <NativeAdSlot placementId="drawer_faq" height={100} />
+            </div>
+          )}
         </div>
       </div>
     </div>

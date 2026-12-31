@@ -7,7 +7,6 @@ import { formatDisplayDate, t, toLocalDigits } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
 import {
   isNativeAdMobAvailable,
-  isPremiumCardUnlocked,
   recordActionAndMaybeShowInterstitial,
   showRewardedAdFor,
 } from '../services/admob';
@@ -150,7 +149,7 @@ export function GreetingCardModal({
   const wishes = useMemo(() => getWishesForCategory(category, lang), [category, lang]);
   const [message, setMessage] = useState(() => getWishesForCategory('friend', lang)[0] || '');
   const [showMeta, setShowMeta] = useState(true);
-  const [premiumUnlocked, setPremiumUnlocked] = useState(() => isPremiumCardUnlocked());
+  const [premiumUnlocked, setPremiumUnlocked] = useState(false);
   const [loadingReward, setLoadingReward] = useState(false);
   const [hideBrandFooter, setHideBrandFooter] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -257,6 +256,16 @@ export function GreetingCardModal({
   }, [theme, recipientName, message, showMeta, ageInfo, lang, hideBrandFooter]);
 
   const handleUnlockPremium = async () => {
+    if (!nativeAdsOn) {
+      onNotify(
+        t(
+          lang,
+          'Android অ্যাপে ছোট ভিডিও অ্যাড দেখে প্রিমিয়াম থিম ও ক্লিন PNG আনলক করা যাবে।',
+          'Watch a Rewarded Video Ad inside the Android app to unlock premium themes & clean PNG.'
+        )
+      );
+      return;
+    }
     if (loadingReward) return;
     setLoadingReward(true);
     const outcome = await showRewardedAdFor('premium_card');
@@ -266,8 +275,8 @@ export function GreetingCardModal({
       onNotify(
         t(
           lang,
-          '২৪ ঘণ্টার জন্য প্রিমিয়াম থিম ও ক্লিন এক্সপোর্ট আনলক হয়েছে!',
-          'Premium themes & clean export unlocked for 24 hours!'
+          'প্রিমিয়াম থিম ও ক্লিন এক্সপোর্ট আনলক হয়েছে!',
+          'Premium themes & clean export unlocked!'
         )
       );
     } else {
@@ -378,7 +387,7 @@ export function GreetingCardModal({
             <div className="flex flex-wrap gap-2">
               {CARD_THEMES.map((th) => {
                 const active = th.id === themeId;
-                const locked = Boolean(th.premium) && nativeAdsOn && !premiumUnlocked;
+                const locked = Boolean(th.premium) && !premiumUnlocked;
                 return (
                   <button
                     key={th.id}
@@ -402,25 +411,29 @@ export function GreetingCardModal({
                       aria-hidden="true"
                     />
                     {lang === 'bn' ? th.labelBn : th.labelEn}
-                    {locked && <Lock className="w-3 h-3 opacity-70" />}
+                    {locked && <Lock className="w-3 h-3 text-amber-600" />}
                   </button>
                 );
               })}
             </div>
-            {nativeAdsOn && !premiumUnlocked && (
+            {!premiumUnlocked && (
               <button
                 type="button"
                 disabled={loadingReward}
                 onClick={() => void handleUnlockPremium()}
-                className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-navy-800 hover:underline cursor-pointer disabled:opacity-60"
+                className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-navy-800 dark:text-amber-300 hover:underline cursor-pointer disabled:opacity-60"
               >
-                <PlayCircle className="w-4 h-4" />
+                {nativeAdsOn ? (
+                  <PlayCircle className="w-4 h-4" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5 text-amber-600" />
+                )}
                 {loadingReward
                   ? t(lang, 'ভিডিও লোড হচ্ছে...', 'Loading video...')
                   : t(
                       lang,
-                      'ছোট একটি ভিডিও দেখে প্রিমিয়াম থিম ও ক্লিন এক্সপোর্ট (২৪ ঘণ্টা) আনলক করুন',
-                      'Watch a short video to unlock premium themes & clean export (24h)'
+                      'প্রিমিয়াম থিম ও ক্লিন PNG ব্যবহারে ভিডিও দেখুন (Rewarded Ad)',
+                      'Watch Rewarded Ad for Premium Themes & Clean PNG'
                     )}
               </button>
             )}
@@ -523,7 +536,7 @@ export function GreetingCardModal({
                 type="checkbox"
                 checked={hideBrandFooter}
                 onChange={(e) => {
-                  if (e.target.checked && nativeAdsOn && !premiumUnlocked) {
+                  if (e.target.checked && !premiumUnlocked) {
                     void handleUnlockPremium();
                     return;
                   }
@@ -532,7 +545,7 @@ export function GreetingCardModal({
                 className="w-4 h-4 accent-navy-800 rounded"
               />
               {t(lang, 'ওয়াটারমার্ক ছাড়া (Clean PNG)', 'Hide watermark (Clean PNG)')}
-              {nativeAdsOn && !premiumUnlocked && <Lock className="w-3 h-3 text-slate-400" />}
+              {!premiumUnlocked && <Lock className="w-3 h-3 text-amber-600" />}
             </label>
           </div>
         </div>

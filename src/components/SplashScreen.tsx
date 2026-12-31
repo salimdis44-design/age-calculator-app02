@@ -3,6 +3,7 @@ import { ArrowRight, Globe } from 'lucide-react';
 import { Lang } from '../types';
 import { t } from '../utils/i18n';
 import { PWAInstallButton } from './PWAInstallButton';
+import appLogo from '../assets/images/app-logo.png';
 
 interface SplashScreenProps {
   lang: Lang;
@@ -85,61 +86,39 @@ export function SplashScreen({
 
       {/* Center Content: Animated Emblem + Headline + Start Button */}
       <div className="relative z-10 flex flex-col items-center px-6 text-center max-w-md w-full my-auto">
-        <div className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center splash-emblem">
+        <div className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center splash-emblem">
           <svg
-            viewBox="0 0 112 112"
-            className="w-full h-full drop-shadow-xl"
+            viewBox="0 0 128 128"
+            className="absolute inset-0 w-full h-full pointer-events-none"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
           >
-            {/* Outer subtle ring */}
             <circle
-              cx="56"
-              cy="56"
-              r="50"
+              cx="64"
+              cy="64"
+              r="60"
               stroke="rgba(186, 230, 253, 0.22)"
               strokeWidth="2.5"
             />
             <circle
-              cx="56"
-              cy="56"
-              r="50"
+              cx="64"
+              cy="64"
+              r="60"
               stroke="#7DD3FC"
               strokeWidth="3"
               strokeLinecap="round"
-              strokeDasharray="314"
-              strokeDashoffset="314"
+              strokeDasharray="377"
+              strokeDashoffset="377"
               className="splash-ring"
-              transform="rotate(-90 56 56)"
-            />
-
-            {/* Minimal Calendar Body */}
-            <rect
-              x="29"
-              y="34"
-              width="54"
-              height="48"
-              rx="10"
-              fill="rgba(255,255,255,0.96)"
-            />
-            <path
-              d="M29 44C29 38.4772 33.4772 34 39 34H73C78.5228 34 83 38.4772 83 44V49H29V44Z"
-              fill="#145085"
-            />
-            {/* Binding pins */}
-            <rect x="43" y="27" width="5" height="12" rx="2.5" fill="#7DD3FC" />
-            <rect x="64" y="27" width="5" height="12" rx="2.5" fill="#7DD3FC" />
-
-            {/* Crisp Clock Hands inside calendar */}
-            <circle cx="56" cy="65" r="11" stroke="#0D3E6A" strokeWidth="2.5" />
-            <path
-              d="M56 59V65L60.5 67.5"
-              stroke="#0D3E6A"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              transform="rotate(-90 64 64)"
             />
           </svg>
+          <img
+            src={appLogo}
+            alt={t(lang, 'বয়স ক্যালকুলেটর লোগো', 'Age Calculator logo')}
+            className="w-[100px] h-[100px] sm:w-[114px] sm:h-[114px] rounded-[24px] shadow-2xl ring-1 ring-amber-200/35 object-cover"
+          />
         </div>
 
         {/* Title & Subtitle */}

@@ -16,6 +16,7 @@ import {
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
+import { NativeAdSlot } from './NativeAdSlot';
 
 interface AgeDifferenceViewProps {
   lang: Lang;
@@ -241,6 +242,7 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                 ))}
               </div>
             </div>
+            <NativeAdSlot placementId="age_diff_bottom" height={110} />
           </>
         )}
       </section>

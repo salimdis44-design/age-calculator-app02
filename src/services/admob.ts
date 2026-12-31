@@ -1,17 +1,28 @@
 /**
  * Safe, policy-friendly Google AdMob bridge for Capacitor native Android/iOS builds.
  *
- * Supports all 5 formats:
- *   1. App Open   (4h expiry check + 5m cooldown)
- *   2. Banner     (Adaptive bottom banner placed cleanly above 60px tab bar)
- *   3. Interstitial (every 3 major actions + 90s cooldown)
- *   4. Rewarded   (voluntary unlock for 24h ad-free mode or premium card themes)
- *   5. Native     (guarded layout-aware hook; stays invisible if plugin unsupported)
+ * Supports all 5 formats across the app:
+ *   1. App Open     (foreground resume, 5m cooldown + 4h expiry check)
+ *   2. Banner       (Adaptive bottom banner pinned above 60px nav bar on every screen)
+ *   3. Interstitial (every 3 meaningful actions + 60s safety cooldown)
+ *   4. Rewarded     (strictly per-visit unlock for Premium features — no 24h bypass)
+ *   5. Native       (guarded layout-aware hook across feeds & free tools; invisible if unsupported)
  *
  * Plus UMP Consent (GDPR/EEA) handling prior to loading ads.
- * On regular web browsers / PWAs, every call is a harmless no-op so the web
- * preview stays clean, fast, and free of fake ad placeholders.
+ * On regular web browsers / PWAs, every SDK call is a harmless no-op so no fake ads
+ * or mock video players ever appear.
  */
+
+export type PremiumFeatureKey =
+  | 'job_eligibility'
+  | 'retirement_work'
+  | 'converter'
+  | 'service'
+  | 'edd'
+  | 'planetary'
+  | 'premium_card';
+
+export type RewardType = PremiumFeatureKey;
 
 interface ConsentInfoResult {
   status?: string;
@@ -101,13 +112,9 @@ const AD_IDS = {
   native: import.meta.env.VITE_ADMOB_NATIVE_ID || TEST_IDS.native,
 };
 
-const STORAGE_ADFREE_UNTIL = 'boyosh_khata_adfree_until';
-const STORAGE_PREMIUM_CARD_UNTIL = 'boyosh_khata_card_unlock_until';
-const REWARD_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-// Conservative policy-safe frequency caps
+// Policy-safe frequency caps (protects AdMob account from disruptive-ad limits)
 const ACTIONS_BEFORE_INTERSTITIAL = 3;
-const INTERSTITIAL_COOLDOWN_MS = 90_000; // 90 seconds
+const INTERSTITIAL_COOLDOWN_MS = 60_000; // 60 seconds
 const APP_OPEN_COOLDOWN_MS = 5 * 60_000; // 5 minutes
 
 let initialized = false;
@@ -124,31 +131,12 @@ function getPlugin(): CapacitorAdMobPlugin | null {
   return cap.Plugins?.AdMob ?? null;
 }
 
-function readTimestamp(key: string): number {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return 0;
-    const val = Number(JSON.parse(raw));
-    return Number.isFinite(val) ? val : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function writeTimestamp(key: string, value: number): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
 export function isNativeAdMobAvailable(): boolean {
   return getPlugin() !== null;
 }
 
 export function isNativeAdMobActive(): boolean {
-  return getPlugin() !== null && bannerVisible && !isAdFreeActive();
+  return getPlugin() !== null && bannerVisible;
 }
 
 export function isNativeFeedAdSupported(): boolean {
@@ -156,19 +144,11 @@ export function isNativeFeedAdSupported(): boolean {
   return admob !== null && typeof admob.showNativeAd === 'function';
 }
 
+/**
+ * Ads stay active everywhere across the app (no ad-free bypass).
+ */
 export function isAdFreeActive(): boolean {
-  if (typeof window === 'undefined') return false;
-  return readTimestamp(STORAGE_ADFREE_UNTIL) > Date.now();
-}
-
-export function getAdFreeUntil(): number {
-  return readTimestamp(STORAGE_ADFREE_UNTIL);
-}
-
-export function isPremiumCardUnlocked(): boolean {
-  // Never gate features on web/PWA where AdMob is not active
-  if (!isNativeAdMobAvailable()) return true;
-  return readTimestamp(STORAGE_PREMIUM_CARD_UNTIL) > Date.now() || isAdFreeActive();
+  return false;
 }
 
 async function handleUMPConsent(admob: CapacitorAdMobPlugin): Promise<void> {
@@ -228,18 +208,15 @@ export async function initAdMob(): Promise<boolean> {
     await handleUMPConsent(admob);
     initialized = true;
 
-    if (!isAdFreeActive()) {
-      await admob.showBanner({
-        adId: AD_IDS.banner,
-        adSize: 'ADAPTIVE_BANNER',
-        position: 'BOTTOM_CENTER',
-        margin: 62, // keeps banner cleanly above the 60px bottom navigation bar
-        isTesting: IS_TESTING,
-      });
-      bannerVisible = true;
-    }
+    await admob.showBanner({
+      adId: AD_IDS.banner,
+      adSize: 'ADAPTIVE_BANNER',
+      position: 'BOTTOM_CENTER',
+      margin: 62, // keeps banner cleanly above the 60px bottom navigation bar
+      isTesting: IS_TESTING,
+    });
+    bannerVisible = true;
 
-    // Preload other formats silently in the background
     await Promise.allSettled([
       admob.prepareInterstitial({
         adId: AD_IDS.interstitial,
@@ -256,15 +233,13 @@ export async function initAdMob(): Promise<boolean> {
 }
 
 /**
- * Show an App Open ad when returning from background (with 5m cooldown & 4h expiry check).
- * Skips automatically during 24h ad-free mode.
+ * Show an App Open ad when returning from background (5m cooldown & 4h expiry check).
  */
 export async function maybeShowAppOpenAd(): Promise<boolean> {
   const admob = getPlugin();
   if (
     !admob ||
     !initialized ||
-    isAdFreeActive() ||
     typeof admob.showAppOpen !== 'function' ||
     typeof admob.isAppOpenLoaded !== 'function'
   ) {
@@ -284,7 +259,6 @@ export async function maybeShowAppOpenAd(): Promise<boolean> {
     }
     lastAppOpenAt = now;
     await admob.showAppOpen({ adId: loadedAppOpenId || AD_IDS.appOpen });
-    // Preload the next App Open ad immediately after display
     void preloadAppOpen(admob);
     return true;
   } catch {
@@ -294,12 +268,12 @@ export async function maybeShowAppOpenAd(): Promise<boolean> {
 }
 
 /**
- * Call after meaningful user actions (e.g. PNG card download).
- * Only triggers an interstitial once every 3 actions and at most once per 90s.
+ * Call after meaningful user actions (tab switches, mode switches, saves, PNG export).
+ * Triggers an interstitial once every 3 actions with a 60s safety cooldown.
  */
 export async function recordActionAndMaybeShowInterstitial(): Promise<void> {
   const admob = getPlugin();
-  if (!admob || !initialized || isAdFreeActive()) return;
+  if (!admob || !initialized) return;
 
   actionCount += 1;
   const now = Date.now();
@@ -323,12 +297,11 @@ export async function recordActionAndMaybeShowInterstitial(): Promise<void> {
 }
 
 /**
- * Show a voluntary Rewarded Video Ad to unlock either:
- *  - 'ad_free': hides banner, app-open, and interstitial ads for 24 hours
- *  - 'premium_card': unlocks premium greeting card themes & clean export for 24 hours
+ * Show a real Rewarded Video Ad to unlock a premium feature for the current open/visit.
+ * No 24-hour unlock is persisted — leaving and reopening the feature asks for an ad again.
  */
 export async function showRewardedAdFor(
-  rewardType: 'ad_free' | 'premium_card'
+  _rewardType: RewardType
 ): Promise<'rewarded' | 'unavailable' | 'failed'> {
   const admob = getPlugin();
   if (
@@ -346,24 +319,10 @@ export async function showRewardedAdFor(
       isTesting: IS_TESTING,
     });
     const reward = await admob.showRewardVideoAd();
+    void preloadRewarded(admob);
     if (!reward) {
       return 'failed';
     }
-
-    const until = Date.now() + REWARD_DURATION_MS;
-    if (rewardType === 'ad_free') {
-      writeTimestamp(STORAGE_ADFREE_UNTIL, until);
-      bannerVisible = false;
-      try {
-        await admob.hideBanner?.();
-      } catch {
-        // Ignore hide errors
-      }
-    } else {
-      writeTimestamp(STORAGE_PREMIUM_CARD_UNTIL, until);
-    }
-
-    void preloadRewarded(admob);
     return 'rewarded';
   } catch {
     return 'failed';
@@ -382,7 +341,6 @@ export async function showNativeAdAtRect(
   if (
     !admob ||
     !initialized ||
-    isAdFreeActive() ||
     typeof admob.showNativeAd !== 'function'
   ) {
     return false;

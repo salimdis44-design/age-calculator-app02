@@ -19,6 +19,7 @@ import {
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
+import { NativeAdSlot } from './NativeAdSlot';
 
 interface DateMathViewProps {
   lang: Lang;
@@ -244,6 +245,9 @@ export function DateMathView({ lang, defaultDate }: DateMathViewProps) {
             </p>
           </div>
         )}
+        <div className="mt-5">
+          <NativeAdSlot placementId="date_math_bottom" height={110} />
+        </div>
       </section>
     </div>
   );

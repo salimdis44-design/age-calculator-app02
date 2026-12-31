@@ -6,6 +6,7 @@ import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
 import { calcPlanetaryAges } from '../utils/funExtras';
 import { formatNumber, t, toLocalDigits } from '../utils/i18n';
 import { NativeAdSlot } from './NativeAdSlot';
+import { PremiumGate } from './PremiumGate';
 
 interface LifeFactsViewProps {
   lang: Lang;
@@ -71,40 +72,50 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
           </div>
         )}
         {planetaryAges.length > 0 && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
-            <div className="pb-3 border-b border-slate-100 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-base sm:text-lg font-semibold text-navy-900">
-                {t(lang, 'অন্য গ্রহে আপনার বয়স', 'Your age on other planets')}
-              </h2>
-              <span className="text-xs text-slate-500">
-                {t(lang, 'গ্রহের কক্ষপথের বছর অনুযায়ী', 'Measured in planetary years')}
-              </span>
-            </div>
+          <PremiumGate
+            lang={lang}
+            featureKey="planetary"
+            compact
+            titleBn="অন্য গ্রহে আপনার বয়স"
+            titleEn="Your Age on Other Planets"
+            descriptionBn="বুধ, শুক্র, মঙ্গল, বৃহস্পতি ও শনিসহ সৌরজগতের ৮টি গ্রহে আপনার বয়স কত দেখুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+            descriptionEn="See how old you are on Mercury, Venus, Mars, Jupiter, Saturn & all 8 planets. Watch a short video to open."
+          >
+            <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
+              <div className="pb-3 border-b border-slate-100 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-base sm:text-lg font-semibold text-navy-900">
+                  {t(lang, 'অন্য গ্রহে আপনার বয়স', 'Your age on other planets')}
+                </h2>
+                <span className="text-xs text-slate-500">
+                  {t(lang, 'গ্রহের কক্ষপথের বছর অনুযায়ী', 'Measured in planetary years')}
+                </span>
+              </div>
 
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {planetaryAges.map((planet) => (
-                <div
-                  key={planet.id}
-                  className="rounded-xl bg-slate-50 p-3.5 text-center border border-slate-100"
-                >
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {planetaryAges.map((planet) => (
                   <div
-                    className="w-7 h-7 rounded-full mx-auto mb-2"
-                    style={{ backgroundColor: planet.color }}
-                    aria-hidden="true"
-                  />
-                  <div className="text-xs font-medium text-slate-500">
-                    {lang === 'bn' ? planet.nameBn : planet.nameEn}
+                    key={planet.id}
+                    className="rounded-xl bg-slate-50 p-3.5 text-center border border-slate-100"
+                  >
+                    <div
+                      className="w-7 h-7 rounded-full mx-auto mb-2"
+                      style={{ backgroundColor: planet.color }}
+                      aria-hidden="true"
+                    />
+                    <div className="text-xs font-medium text-slate-500">
+                      {lang === 'bn' ? planet.nameBn : planet.nameEn}
+                    </div>
+                    <div className="text-xl font-bold text-slate-900 tabular-nums mt-0.5 leading-tight">
+                      {toLocalDigits(planet.ageYears, lang)}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {t(lang, 'বছর', 'years')}
+                    </div>
                   </div>
-                  <div className="text-xl font-bold text-slate-900 tabular-nums mt-0.5 leading-tight">
-                    {toLocalDigits(planet.ageYears, lang)}
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    {t(lang, 'বছর', 'years')}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
+          </PremiumGate>
         )}
 
         <NativeAdSlot placementId="life_facts_feed" height={110} />

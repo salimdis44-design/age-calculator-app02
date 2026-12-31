@@ -21,6 +21,7 @@ import {
   downloadEventICS,
   isNativeReminderSupported,
 } from '../services/notifications';
+import { NativeAdSlot } from './NativeAdSlot';
 import {
   calculateAge,
   getEventCountdown,
@@ -670,6 +671,9 @@ export function SavedBirthdaysView({
             })}
           </div>
         )}
+        <div className="mt-5">
+          <NativeAdSlot placementId="saved_dates_bottom" height={110} />
+        </div>
       </div>
 
       {/* Floating Deep Navy (+) Button */}

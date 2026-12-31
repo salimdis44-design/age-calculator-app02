@@ -27,8 +27,13 @@ import {
 } from './types';
 import { getTodayDate, parseLocalDate, toDateInputValue } from './utils/ageCalc';
 import { t, toLocalDigits } from './utils/i18n';
-import { initAdMob, isAdFreeActive, maybeShowAppOpenAd } from './services/admob';
+import {
+  initAdMob,
+  maybeShowAppOpenAd,
+  recordActionAndMaybeShowInterstitial,
+} from './services/admob';
 import { syncNativeReminder } from './services/notifications';
+import appLogo from './assets/images/app-logo.png';
 
 const STORAGE_KEYS = {
   lang: 'boyosh_khata_lang',
@@ -193,7 +198,7 @@ export default function App() {
     if (showSplash) return;
     let active = true;
     initAdMob().then((visible) => {
-      if (active && visible && !isAdFreeActive()) {
+      if (active && visible) {
         setHasNativeBanner(true);
       }
     });
@@ -430,9 +435,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('calculator')}
-              className="text-[15px] sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 text-[15px] sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {t(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator')}
+              <img
+                src={appLogo}
+                alt=""
+                aria-hidden="true"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg ring-1 ring-amber-200/35 object-cover shrink-0 shadow-sm"
+              />
+              <span>{t(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator')}</span>
             </button>
           </div>
 
@@ -447,7 +458,12 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => {
+                    if (item.id !== activeTab) {
+                      setActiveTab(item.id);
+                      void recordActionAndMaybeShowInterstitial();
+                    }
+                  }}
                   className={`relative py-4 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive ? 'text-white' : 'text-sky-200/80 hover:text-white'
                   }`}
@@ -603,7 +619,10 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  setActiveTab(item.id);
+                  if (item.id !== activeTab) {
+                    setActiveTab(item.id);
+                    void recordActionAndMaybeShowInterstitial();
+                  }
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
@@ -680,7 +699,6 @@ export default function App() {
         onImportBackup={handleImportBirthdays}
         onClearHistory={handleClearHistory}
         onOpenPrivacy={() => setShowPrivacy(true)}
-        onAdFreeActivated={() => setHasNativeBanner(false)}
         onNotify={showToast}
       />
 

@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Circle,
   Copy,
+  Crown,
   Download,
   History,
   RotateCcw,
@@ -65,6 +66,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { DateSelectorBar } from './DateSelectorBar';
 import { recordActionAndMaybeShowInterstitial } from '../services/admob';
 import { NativeAdSlot } from './NativeAdSlot';
+import { PremiumGate } from './PremiumGate';
 
 interface AgeCalculatorViewProps {
   lang: Lang;
@@ -255,6 +257,7 @@ export function AgeCalculatorView({
       eventType: result && result.ymd.years < 2 ? 'baby' : 'birthday',
     });
     setShowSavePrompt(false);
+    void recordActionAndMaybeShowInterstitial();
   };
 
   const handleCopy = async () => {
@@ -330,24 +333,37 @@ export function AgeCalculatorView({
           <div className="flex items-center gap-1 p-1 mb-5 rounded-full bg-navy-900/60 max-w-xl mx-auto overflow-x-auto">
             {(
               [
-                { id: 'age', bn: 'বয়স', en: 'Age' },
-                { id: 'job', bn: 'চাকরি', en: 'Eligibility' },
-                { id: 'diff', bn: 'পার্থক্য', en: 'Compare' },
-                { id: 'dateMath', bn: 'তারিখ ±', en: 'Date ±' },
-                { id: 'work', bn: 'অবসর', en: 'Work/Retire' },
+                { id: 'age', bn: 'বয়স', en: 'Age', isPro: false },
+                { id: 'job', bn: 'চাকরি', en: 'Eligibility', isPro: true },
+                { id: 'diff', bn: 'পার্থক্য', en: 'Compare', isPro: false },
+                { id: 'dateMath', bn: 'তারিখ ±', en: 'Date ±', isPro: false },
+                { id: 'work', bn: 'অবসর', en: 'Work/Retire', isPro: true },
               ] as const
             ).map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setMode(item.id)}
-                className={`flex-1 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                onClick={() => {
+                  if (item.id !== mode) {
+                    setMode(item.id);
+                    void recordActionAndMaybeShowInterstitial();
+                  }
+                }}
+                className={`flex-1 min-h-[34px] inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   mode === item.id
                     ? 'mode-active-pill bg-white text-navy-900 shadow-sm'
                     : 'text-sky-100 hover:text-white'
                 }`}
               >
-                {lang === 'bn' ? item.bn : item.en}
+                <span>{lang === 'bn' ? item.bn : item.en}</span>
+                {item.isPro && (
+                  <Crown
+                    className={`w-3 h-3 shrink-0 ${
+                      mode === item.id ? 'text-amber-600' : 'text-amber-300'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             ))}
           </div>
@@ -437,7 +453,16 @@ export function AgeCalculatorView({
       {/* Sub-modes */}
       {mode === 'job' && (
         <div className="mt-6 max-w-5xl mx-auto">
-          <JobEligibilityView lang={lang} defaultDob={dob} />
+          <PremiumGate
+            lang={lang}
+            featureKey="job_eligibility"
+            titleBn="চাকরি, পরীক্ষা ও ভিসা বয়স যোগ্যতা যাচাই"
+            titleEn="Job, Exam & Visa Eligibility Checker"
+            descriptionBn="যেকোনো কাট-অফ তারিখের বিপরীতে ১৮+, ২১+, ১৮–৩০, ২১–৩২, ১৮–৩৫ বা কাস্টম বয়সসীমা যাচাই করুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+            descriptionEn="Verify your exact eligibility against any cutoff date using global age presets or custom ranges. Watch a short video to open."
+          >
+            <JobEligibilityView lang={lang} defaultDob={dob} />
+          </PremiumGate>
         </div>
       )}
 
@@ -455,7 +480,16 @@ export function AgeCalculatorView({
 
       {mode === 'work' && (
         <div className="mt-6 max-w-5xl mx-auto">
-          <WorkAndRetirementView lang={lang} defaultDob={dob} />
+          <PremiumGate
+            lang={lang}
+            featureKey="retirement_work"
+            titleBn="অবসর পরিকল্পনা ও কর্মদিবস ক্যালকুলেটর"
+            titleEn="Retirement Planner & Working Days"
+            descriptionBn="বিশ্বজুড়ে যেকোনো অবসর বয়স (৫৯/৬০/৬২/৬৫/৬৭) ও সাপ্তাহিক ছুটি অনুযায়ী অবসর তারিখ ও কর্মদিবস হিসাব করুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+            descriptionEn="Plan retirement across global ages (59/60/62/65/67) and calculate working days for any weekend schedule. Watch a short video to open."
+          >
+            <WorkAndRetirementView lang={lang} defaultDob={dob} />
+          </PremiumGate>
         </div>
       )}
 

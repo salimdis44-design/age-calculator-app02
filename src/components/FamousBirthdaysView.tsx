@@ -6,6 +6,7 @@ import {
   fetchFamousBirthdaysByDate,
 } from '../data/famousPeople';
 import { MONTHS, t, toLocalDigits } from '../utils/i18n';
+import { NativeAdSlot } from './NativeAdSlot';
 
 interface FamousBirthdaysViewProps {
   lang: Lang;
@@ -272,6 +273,9 @@ export function FamousBirthdaysView({
             })}
           </div>
         )}
+        <div className="mt-5">
+          <NativeAdSlot placementId="famous_feed_bottom" height={110} />
+        </div>
       </div>
     </div>
   );

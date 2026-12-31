@@ -7,16 +7,15 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Crown,
   Download,
   Globe,
   HelpCircle,
   Mail,
   Moon,
-  PlayCircle,
   Scale,
   Share2,
   Shield,
-  ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
@@ -44,11 +43,7 @@ import { formatCompactBirthday, t, toLocalDigits } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
 import { DateSelectorBar } from './DateSelectorBar';
 import { PWAInstallButton } from './PWAInstallButton';
-import {
-  isAdFreeActive,
-  isNativeAdMobAvailable,
-  showRewardedAdFor,
-} from '../services/admob';
+import appLogo from '../assets/images/app-logo.png';
 
 interface SideDrawerProps {
   open: boolean;
@@ -71,7 +66,6 @@ interface SideDrawerProps {
   onImportBackup: (entries: SavedBirthday[]) => void;
   onClearHistory: () => void;
   onOpenPrivacy: () => void;
-  onAdFreeActivated?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -99,51 +93,12 @@ export function SideDrawer({
   onImportBackup,
   onClearHistory,
   onOpenPrivacy,
-  onAdFreeActivated,
   onNotify,
 }: SideDrawerProps) {
   const [editingProfile, setEditingProfile] = useState(false);
   const [draftName, setDraftName] = useState('');
   const [draftDob, setDraftDob] = useState('1995-01-01');
-  const [rewardBusy, setRewardBusy] = useState(false);
-  const [adFreeNow, setAdFreeNow] = useState(() => isAdFreeActive());
-  const nativeAdsAvailable = isNativeAdMobAvailable();
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) {
-      setAdFreeNow(isAdFreeActive());
-    }
-  }, [open]);
-
-  const handleWatchAdFreeReward = async () => {
-    if (rewardBusy) return;
-    setRewardBusy(true);
-    try {
-      const result = await showRewardedAdFor('ad_free');
-      if (result === 'rewarded') {
-        setAdFreeNow(true);
-        onAdFreeActivated?.();
-        onNotify(
-          t(
-            lang,
-            'অভিনন্দন! আগামী ২৪ ঘণ্টা বিজ্ঞাপন মুক্ত।',
-            'Ad-Free Mode unlocked for 24 hours!'
-          )
-        );
-      } else {
-        onNotify(
-          t(
-            lang,
-            'এই মুহূর্তে ভিডিও অ্যাড পাওয়া যায়নি। পরে চেষ্টা করুন।',
-            'Video ad unavailable right now. Please try again shortly.'
-          )
-        );
-      }
-    } finally {
-      setRewardBusy(false);
-    }
-  };
 
   const todayDate = useMemo(() => getTodayDate(), [open]);
   const todayStr = toDateInputValue(todayDate);
@@ -263,16 +218,24 @@ export function SideDrawer({
         {/* Top Navy Brand & Profile Header */}
         <div className="bg-gradient-to-br from-[#0A3154] via-[#0D3E6A] to-[#145085] text-white px-5 pt-5 pb-4 shrink-0">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold leading-tight">
-                {t(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator')}
-              </h2>
-              <p className="text-xs text-sky-200/90 mt-1 tabular-nums">
-                {formatCompactBirthday(todayDate, lang)} ·{' '}
-                {lang === 'bn'
-                  ? `${toLocalDigits(todayBangla.day, 'bn')} ${todayBangla.monthNameBn} ${toLocalDigits(todayBangla.year, 'bn')}`
-                  : `${todayBangla.day} ${todayBangla.monthNameEn} ${todayBangla.year}`}
-              </p>
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src={appLogo}
+                alt=""
+                aria-hidden="true"
+                className="w-10 h-10 rounded-xl ring-1 ring-amber-200/40 object-cover shrink-0 shadow-md"
+              />
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold leading-tight truncate">
+                  {t(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator')}
+                </h2>
+                <p className="text-xs text-sky-200/90 mt-0.5 tabular-nums truncate">
+                  {formatCompactBirthday(todayDate, lang)} ·{' '}
+                  {lang === 'bn'
+                    ? `${toLocalDigits(todayBangla.day, 'bn')} ${todayBangla.monthNameBn} ${toLocalDigits(todayBangla.year, 'bn')}`
+                    : `${todayBangla.day} ${todayBangla.monthNameEn} ${todayBangla.year}`}
+                </p>
+              </div>
             </div>
             <button
               type="button"
@@ -401,6 +364,7 @@ export function SideDrawer({
               Icon={CalendarSync}
               label={t(lang, 'তারিখ কনভার্টার', 'Date Converter')}
               sub={t(lang, 'ইংরেজি ↔ বাংলা ও হিজরি', 'EN ↔ Bangla & Hijri')}
+              pro
               onClick={() => {
                 onClose();
                 onOpenTool('converter');
@@ -410,6 +374,7 @@ export function SideDrawer({
               Icon={Briefcase}
               label={t(lang, 'চাকরির মোট মেয়াদ', 'Service Length')}
               sub={t(lang, 'যোগদান থেকে মোট সার্ভিস', 'Total job tenure calculator')}
+              pro
               onClick={() => {
                 onClose();
                 onOpenTool('service');
@@ -419,6 +384,7 @@ export function SideDrawer({
               Icon={Baby}
               label={t(lang, 'গর্ভকালীন হিসাব (EDD)', 'Pregnancy Due Date')}
               sub={t(lang, 'সম্ভাব্য জন্মতারিখ ও সপ্তাহ', 'Estimated date & weeks')}
+              pro
               onClick={() => {
                 onClose();
                 onOpenTool('edd');
@@ -586,41 +552,6 @@ export function SideDrawer({
               )}
             </div>
 
-            {nativeAdsAvailable && (
-              <div className="pt-1">
-                {adFreeNow ? (
-                  <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200 dark:border-emerald-700/50 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">
-                    <ShieldCheck className="w-4 h-4 shrink-0" />
-                    <span>
-                      {t(
-                        lang,
-                        '২৪ ঘণ্টার জন্য বিজ্ঞাপন-মুক্ত মোড চালু আছে',
-                        '24h Ad-Free Mode is active'
-                      )}
-                    </span>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={rewardBusy}
-                    onClick={handleWatchAdFreeReward}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/25 dark:to-orange-900/20 border border-amber-200/80 dark:border-amber-700/50 text-amber-900 dark:text-amber-200 text-xs font-semibold hover:brightness-95 transition cursor-pointer disabled:opacity-60 text-left"
-                  >
-                    <PlayCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    <span className="flex-1">
-                      {rewardBusy
-                        ? t(lang, 'ভিডিও লোড হচ্ছে...', 'Loading video...')
-                        : t(
-                            lang,
-                            'ছোট ভিডিও দেখে ২৪ ঘণ্টা অ্যাড-ফ্রি নিন',
-                            'Watch short video for 24h Ad-Free'
-                          )}
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
-
             <div className="pt-1 flex justify-start px-1">
               <PWAInstallButton lang={lang} variant="inline" />
             </div>
@@ -707,12 +638,14 @@ function DrawerItem({
   Icon,
   label,
   sub,
+  pro,
   danger,
   onClick,
 }: {
   Icon: typeof Clock;
   label: string;
   sub?: string;
+  pro?: boolean;
   danger?: boolean;
   onClick: () => void;
 }) {
@@ -730,7 +663,15 @@ function DrawerItem({
         }`}
       />
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium leading-snug truncate">{label}</div>
+        <div className="flex items-center gap-1.5 text-sm font-medium leading-snug">
+          <span className="truncate">{label}</span>
+          {pro && (
+            <Crown
+              className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"
+              aria-label="Premium"
+            />
+          )}
+        </div>
         {sub && <div className="text-[11px] text-slate-500 truncate">{sub}</div>}
       </div>
       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
