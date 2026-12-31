@@ -2,16 +2,39 @@ export type Lang = 'bn' | 'en';
 
 export type TabId = 'calculator' | 'dates' | 'famous' | 'facts';
 
-export type CalcMode = 'age' | 'job' | 'diff' | 'dateMath';
+export type CalcMode = 'age' | 'job' | 'diff' | 'dateMath' | 'work';
 
 export type RelationType = 'family' | 'friend' | 'colleague' | 'famous' | 'other';
+
+export type EventType = 'birthday' | 'anniversary' | 'exam' | 'expiry' | 'baby' | 'other';
+
+export type ThemeMode = 'light' | 'dark';
+
+export type FontScale = 'normal' | 'large';
+
+export type DrawerToolId = 'converter' | 'service' | 'edd' | 'worldTime' | 'faq';
+
+export interface UserProfile {
+  name: string;
+  dob: string; // YYYY-MM-DD
+}
 
 export interface SavedBirthday {
   id: string;
   name: string;
   dob: string; // YYYY-MM-DD
   relation: RelationType;
+  eventType?: EventType;
+  reminderEnabled?: boolean;
   description?: string;
+  createdAt: number;
+}
+
+export interface HistoryEntry {
+  id: string;
+  dob: string;
+  asOf: string;
+  label?: string;
   createdAt: number;
 }
 
@@ -72,7 +95,14 @@ export interface AgeResult {
   banglaDob: BanglaDate;
   zodiac: ZodiacSign;
   milestones: Array<{
-    key: 'ten_k' | 'twenty_k' | 'round_age' | 'half_bday';
+    key:
+      | 'five_k'
+      | 'ten_k'
+      | 'fifteen_k'
+      | 'twenty_k'
+      | 'twenty_five_k'
+      | 'round_age'
+      | 'half_bday';
     labelBn: string;
     labelEn: string;
     date: Date;

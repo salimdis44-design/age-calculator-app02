@@ -1,23 +1,41 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Baby,
+  CalendarClock,
   Check,
+  CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  Circle,
   Copy,
   Download,
+  History,
   RotateCcw,
   Share2,
+  Sparkles,
+  Trash2,
 } from 'lucide-react';
-import { CalcMode, FamousPerson, Lang, SavedBirthday } from '../types';
+import {
+  CalcMode,
+  FamousPerson,
+  HistoryEntry,
+  Lang,
+  SavedBirthday,
+} from '../types';
 import {
   CURATED_FAMOUS_PEOPLE,
   fetchFamousBirthdaysByDate,
 } from '../data/famousPeople';
+import { EVENT_TYPE_LABELS } from '../data/wishes';
 import {
+  addMonthsClamped,
   calculateAge,
+  getEventCountdown,
   getTodayDate,
   isLeapYear,
   parseLocalDate,
+  toBanglaDate,
   toDateInputValue,
 } from '../utils/ageCalc';
 import {
@@ -27,6 +45,7 @@ import {
 } from '../utils/funExtras';
 import {
   formatCompactBirthday,
+  formatDMYHyphen,
   formatNumber,
   getWeekdayName,
   t,
@@ -40,6 +59,7 @@ import {
 import { JobEligibilityView } from './JobEligibilityView';
 import { AgeDifferenceView } from './AgeDifferenceView';
 import { DateMathView } from './DateMathView';
+import { WorkAndRetirementView } from './WorkAndRetirementView';
 import { PWAInstallButton } from './PWAInstallButton';
 import { DateSelectorBar } from './DateSelectorBar';
 import { recordActionAndMaybeShowInterstitial } from '../services/admob';
@@ -54,10 +74,49 @@ interface AgeCalculatorViewProps {
   setAsOf: (val: string) => void;
   personName: string;
   setPersonName: (val: string) => void;
+  birthdays: SavedBirthday[];
+  history: HistoryEntry[];
+  onAddHistory: (dob: string, asOf: string, label?: string) => void;
+  onClearHistory: () => void;
+  onOpenMyDates: () => void;
+  onOpenGreetingCard: (name?: string, dob?: string) => void;
   onQuickSave: (entry: Omit<SavedBirthday, 'id' | 'createdAt'>) => void;
   onOpenFamousForDate: (month: number, day: number) => void;
   onNotify: (msg: string) => void;
 }
+
+const EPI_SCHEDULE_NOTES = [
+  {
+    months: 0,
+    bn: 'জন্মের পর: BCG (যক্ষ্মা)',
+    en: 'At birth: BCG',
+  },
+  {
+    months: 1.5,
+    bn: '৬ সপ্তাহ: Penta-1, PCV-1, OPV-1, fIPV-1',
+    en: '6 weeks: Penta-1, PCV-1, OPV-1, fIPV-1',
+  },
+  {
+    months: 2.5,
+    bn: '১০ সপ্তাহ: Penta-2, PCV-2, OPV-2',
+    en: '10 weeks: Penta-2, PCV-2, OPV-2',
+  },
+  {
+    months: 3.5,
+    bn: '১৪ সপ্তাহ: Penta-3, PCV-3, OPV-3, fIPV-2',
+    en: '14 weeks: Penta-3, PCV-3, OPV-3, fIPV-2',
+  },
+  {
+    months: 9,
+    bn: '৯ মাস: MR-1 (হাম-রুবেলা)',
+    en: '9 months: MR-1',
+  },
+  {
+    months: 15,
+    bn: '১৫ মাস: MR-2 (হাম-রুবেলা)',
+    en: '15 months: MR-2',
+  },
+];
 
 export function AgeCalculatorView({
   lang,
@@ -69,6 +128,12 @@ export function AgeCalculatorView({
   setAsOf,
   personName,
   setPersonName,
+  birthdays,
+  history,
+  onAddHistory,
+  onClearHistory,
+  onOpenMyDates,
+  onOpenGreetingCard,
   onQuickSave,
   onOpenFamousForDate,
   onNotify,
@@ -79,10 +144,14 @@ export function AgeCalculatorView({
   const [nowTime, setNowTime] = useState(() => new Date());
   const [famousPreview, setFamousPreview] = useState<FamousPerson[]>([]);
   const [expandedFamousId, setExpandedFamousId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
-  const todayStr = toDateInputValue(
-    new Date(nowTime.getFullYear(), nowTime.getMonth(), nowTime.getDate())
+  const todayDate = useMemo(
+    () => new Date(nowTime.getFullYear(), nowTime.getMonth(), nowTime.getDate()),
+    [nowTime.getFullYear(), nowTime.getMonth(), nowTime.getDate()]
   );
+  const todayStr = toDateInputValue(todayDate);
+  const todayBangla = useMemo(() => toBanglaDate(todayDate), [todayDate]);
   const isAsOfToday = asOf === todayStr;
 
   useEffect(() => {
@@ -95,6 +164,55 @@ export function AgeCalculatorView({
 
   const result = useMemo(() => calculateAge(dob, asOf), [dob, asOf]);
   const dobParsed = useMemo(() => parseLocalDate(dob), [dob]);
+
+  // Debounced history recording for valid calculations
+  useEffect(() => {
+    if (mode !== 'age' || !result?.isValid) return;
+    const id = window.setTimeout(() => {
+      onAddHistory(dob, asOf, personName.trim() || undefined);
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [dob, asOf, mode, result?.isValid, personName, onAddHistory]);
+
+  // Upcoming 30-day events strip
+  const upcomingStrip = useMemo(() => {
+    return birthdays
+      .map((entry) => {
+        const recurring = EVENT_TYPE_LABELS[entry.eventType || 'birthday'].recurring;
+        const countdown = getEventCountdown(entry.dob, recurring, todayStr);
+        return { entry, countdown };
+      })
+      .filter(
+        (item): item is { entry: SavedBirthday; countdown: NonNullable<ReturnType<typeof getEventCountdown>> } =>
+          item.countdown !== null &&
+          item.countdown.daysRemaining >= 0 &&
+          item.countdown.daysRemaining <= 30
+      )
+      .sort((a, b) => a.countdown.daysRemaining - b.countdown.daysRemaining);
+  }, [birthdays, todayStr]);
+
+  // Chronological timeline milestones
+  const sortedMilestones = useMemo(() => {
+    if (!result?.isValid) return [];
+    return [...result.milestones].sort(
+      (a, b) => a.date.getTime() - b.date.getTime()
+    );
+  }, [result]);
+
+  // Baby next monthly milestone date (for 0–24 months)
+  const babyInfo = useMemo(() => {
+    if (!result?.isValid || result.ymd.years >= 2 || !dobParsed) return null;
+    const nextMonthIndex = result.totalMonths + 1;
+    const nextMonthDate = addMonthsClamped(dobParsed, nextMonthIndex);
+    const totalWeeks = Math.floor(result.totalDays / 7);
+    const remDays = result.totalDays % 7;
+    return {
+      totalWeeks,
+      remDays,
+      nextMonthIndex,
+      nextMonthDate,
+    };
+  }, [result, dobParsed]);
 
   useEffect(() => {
     if (!dobParsed) return;
@@ -131,6 +249,7 @@ export function AgeCalculatorView({
       name: clean,
       dob,
       relation: 'family',
+      eventType: result && result.ymd.years < 2 ? 'baby' : 'birthday',
     });
     setShowSavePrompt(false);
   };
@@ -185,31 +304,43 @@ export function AgeCalculatorView({
     }
   };
 
+  const handleApplyHistory = (entry: HistoryEntry) => {
+    setDob(entry.dob);
+    setAsOf(entry.asOf);
+    setPersonName(entry.label || '');
+    setMode('age');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    onNotify(t(lang, 'আগের হিসাব লোড হয়েছে', 'History entry loaded'));
+  };
+
   const liveSecondsOfDay =
     nowTime.getHours() * 3600 + nowTime.getMinutes() * 60 + nowTime.getSeconds();
+
+  const nearestUpcoming = upcomingStrip[0];
 
   return (
     <div className="animate-panel">
       {/* Signature Curved Deep Navy Input Header */}
       <div className="bg-navy-800 navy-curve-bottom pt-4 pb-8 sm:pt-5 sm:pb-10 -mx-4 px-4 sm:mx-0 sm:px-8 sm:rounded-b-3xl shadow-md">
         <div className="max-w-2xl mx-auto">
-          {/* Compact mode switcher keeping Job Eligibility, Age Diff & Date Math accessible */}
-          <div className="flex items-center justify-center gap-1 p-1 mb-5 rounded-full bg-navy-900/60 max-w-md mx-auto">
+          {/* Compact 5-mode switcher */}
+          <div className="flex items-center gap-1 p-1 mb-5 rounded-full bg-navy-900/60 max-w-xl mx-auto overflow-x-auto">
             {(
               [
                 { id: 'age', bn: 'বয়স', en: 'Age' },
-                { id: 'job', bn: 'চাকরি', en: 'Job Age' },
+                { id: 'job', bn: 'চাকরি', en: 'Job' },
                 { id: 'diff', bn: 'পার্থক্য', en: 'Compare' },
                 { id: 'dateMath', bn: 'তারিখ ±', en: 'Date ±' },
+                { id: 'work', bn: 'অবসর', en: 'PRL/Work' },
               ] as const
             ).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setMode(item.id)}
-                className={`flex-1 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                className={`flex-1 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   mode === item.id
-                    ? 'bg-white text-navy-900 shadow-sm'
+                    ? 'mode-active-pill bg-white text-navy-900 shadow-sm'
                     : 'text-sky-100 hover:text-white'
                 }`}
               >
@@ -287,10 +418,20 @@ export function AgeCalculatorView({
               )}
             </p>
           )}
+
+          {mode === 'work' && (
+            <p className="text-center text-sm text-sky-100 py-1">
+              {t(
+                lang,
+                'বাংলাদেশের অবসর/পিআরএল (PRL) তারিখ এবং দুটি তারিখের মধ্যকার কর্মদিবস হিসাব করুন',
+                'Calculate retirement/PRL dates and working days between two dates'
+              )}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Sub-modes (Job Eligibility / Age Diff / Date Math) */}
+      {/* Sub-modes */}
       {mode === 'job' && (
         <div className="mt-6 max-w-5xl mx-auto">
           <JobEligibilityView lang={lang} defaultDob={dob} />
@@ -309,18 +450,77 @@ export function AgeCalculatorView({
         </div>
       )}
 
-      {/* Primary Calculator View matching Screenshots 2, 3, 4 */}
+      {mode === 'work' && (
+        <div className="mt-6 max-w-5xl mx-auto">
+          <WorkAndRetirementView lang={lang} defaultDob={dob} />
+        </div>
+      )}
+
+      {/* Primary Calculator View */}
       {mode === 'age' && (
-        <div className="max-w-5xl mx-auto mt-5">
-          {/* Primary Action Bar matching SAVE TO MY DATES button */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5 mb-6">
+        <div className="max-w-5xl mx-auto mt-4">
+          {/* Quiet Today's Bangla Date & Upcoming 30-day Strip */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-2.5 shadow-xs border border-slate-200/70 text-xs sm:text-sm">
+            <span className="text-slate-600 tabular-nums">
+              {t(lang, 'আজ বাংলা:', 'Today (Bangla):')}{' '}
+              <strong className="font-semibold text-slate-900">
+                {lang === 'bn'
+                  ? `${toLocalDigits(todayBangla.day, 'bn')} ${todayBangla.monthNameBn} ${toLocalDigits(todayBangla.year, 'bn')}`
+                  : `${todayBangla.day} ${todayBangla.monthNameEn} ${todayBangla.year}`}
+              </strong>
+            </span>
+
+            {nearestUpcoming && (
+              <button
+                type="button"
+                onClick={onOpenMyDates}
+                className="inline-flex items-center gap-1.5 font-medium text-navy-800 hover:underline underline-offset-2 cursor-pointer"
+              >
+                <CalendarClock className="w-4 h-4 shrink-0" />
+                <span className="truncate max-w-[230px]">
+                  {nearestUpcoming.countdown.isToday
+                    ? t(
+                        lang,
+                        `আজই ${nearestUpcoming.entry.name}!`,
+                        `${nearestUpcoming.entry.name} is today!`
+                      )
+                    : t(
+                        lang,
+                        `${nearestUpcoming.entry.name} (${toLocalDigits(
+                          nearestUpcoming.countdown.daysRemaining,
+                          'bn'
+                        )} দিন পর)`,
+                        `${nearestUpcoming.entry.name} (in ${nearestUpcoming.countdown.daysRemaining}d)`
+                      )}
+                </span>
+                {upcomingStrip.length > 1 && (
+                  <span className="text-slate-500 tabular-nums">
+                    +{toLocalDigits(upcomingStrip.length - 1, lang)}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* Primary Action Bar */}
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
             <button
               type="button"
               disabled={!result?.isValid}
               onClick={handleOpenSavePrompt}
-              className="min-h-[44px] px-6 py-2.5 rounded-lg bg-navy-800 hover:bg-navy-900 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-sm disabled:opacity-40 transition-colors whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 rounded-lg bg-navy-800 hover:bg-navy-900 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-sm disabled:opacity-40 transition-colors whitespace-nowrap cursor-pointer"
             >
               {t(lang, 'আমার তারিখে সেভ করুন', 'SAVE TO MY DATES')}
+            </button>
+
+            <button
+              type="button"
+              disabled={!result?.isValid}
+              onClick={() => onOpenGreetingCard(personName.trim() || undefined, dob)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium hover:bg-slate-50 disabled:opacity-40 transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+            >
+              <Sparkles className="w-4 h-4 text-navy-800" />
+              {t(lang, 'কার্ড স্টুডিও', 'Wish Card')}
             </button>
 
             <button
@@ -344,7 +544,7 @@ export function AgeCalculatorView({
               className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white border border-slate-200 text-slate-800 text-xs sm:text-sm font-medium hover:bg-slate-50 disabled:opacity-40 transition-colors whitespace-nowrap cursor-pointer shadow-xs"
             >
               <Download className="w-4 h-4 text-navy-800" />
-              {t(lang, 'কার্ড', 'Card')}
+              {t(lang, 'কার্ড PNG', 'Age PNG')}
             </button>
 
             <button
@@ -389,409 +589,590 @@ export function AgeCalculatorView({
             </div>
           ) : (
             <>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-              {/* LEFT COLUMN: Age Card (exact layout match to Screenshot 2 & 4) */}
-              <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
-                  <h2 className="text-base font-semibold text-navy-900">
-                    {t(lang, 'বয়স', 'Age')}
-                  </h2>
-                  {personName.trim() && (
-                    <span className="text-xs font-medium text-slate-500 truncate max-w-[180px]">
-                      {personName.trim()}
-                    </span>
-                  )}
-                </div>
-
-                {/* Big centered YEARS | MONTHS | DAYS */}
-                <div className="grid grid-cols-3 gap-2 py-6 text-center">
-                  <div>
-                    <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                      {t(lang, 'বছর', 'Years')}
+              {/* Auto-shown Baby Age Tracker (0–24 months) */}
+              {babyInfo && (
+                <div className="mb-5 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-sky-200/80 dark:border-sky-700/40">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                    <div className="flex items-center gap-2">
+                      <Baby className="w-5 h-5 text-navy-800" />
+                      <h2 className="text-base font-semibold text-navy-900">
+                        {t(lang, 'শিশুর বয়স ট্র্যাকার (০–২৪ মাস)', 'Baby Age Tracker (0–24 mo)')}
+                      </h2>
                     </div>
-                    <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
-                      {toLocalDigits(result.ymd.years, lang)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                      {t(lang, 'মাস', 'Months')}
-                    </div>
-                    <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
-                      {toLocalDigits(result.ymd.months, lang)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                      {t(lang, 'দিন', 'Days')}
-                    </div>
-                    <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
-                      {toLocalDigits(result.ymd.days, lang)}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Exact Two-Column Divider Table matching Screenshot */}
-                <div className="pt-2 pb-4 border-t border-slate-100">
-                  <dl className="divide-y divide-slate-50">
-                    {[
-                      {
-                        label: t(lang, 'মোট বছর', 'Total Years'),
-                        val: formatNumber(result.totalYears, lang),
-                      },
-                      {
-                        label: t(lang, 'মোট মাস', 'Total Months'),
-                        val: formatNumber(result.totalMonths, lang),
-                      },
-                      {
-                        label: t(lang, 'মোট সপ্তাহ', 'Total Weeks'),
-                        val: formatNumber(result.totalWeeks, lang),
-                      },
-                      {
-                        label: t(lang, 'মোট দিন', 'Total Days'),
-                        val: formatNumber(result.totalDays, lang),
-                      },
-                      {
-                        label: t(lang, 'মোট ঘণ্টা', 'Total Hours'),
-                        val: formatNumber(
-                          isAsOfToday
-                            ? result.totalHours + nowTime.getHours()
-                            : result.totalHours,
-                          lang
-                        ),
-                      },
-                      {
-                        label: t(lang, 'মোট মিনিট', 'Total Minutes'),
-                        val: formatNumber(
-                          isAsOfToday
-                            ? result.totalMinutes +
-                                nowTime.getHours() * 60 +
-                                nowTime.getMinutes()
-                            : result.totalMinutes,
-                          lang
-                        ),
-                      },
-                      {
-                        label: t(lang, 'মোট সেকেন্ড', 'Total Seconds'),
-                        val: formatNumber(
-                          isAsOfToday
-                            ? result.totalSeconds + liveSecondsOfDay
-                            : result.totalSeconds,
-                          lang
-                        ),
-                        accent: true,
-                      },
-                    ].map((row) => (
-                      <div
-                        key={row.label}
-                        className="grid grid-cols-2 items-center text-sm sm:text-[15px]"
-                      >
-                        <dt className="py-2 pr-4 text-slate-600 border-r border-slate-200/80">
-                          {row.label}
-                        </dt>
-                        <dd
-                          className={`py-2 pl-4 font-semibold tabular-nums ${
-                            row.accent ? 'text-navy-800' : 'text-slate-900'
-                          }`}
-                        >
-                          {row.val}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-
-                {/* Quiet metadata footer: Bangla date & Zodiac */}
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-slate-500">
-                  <span>
-                    {t(lang, 'বাংলা তারিখ:', 'Bangla:')}{' '}
-                    <strong className="font-medium text-slate-700 tabular-nums">
-                      {lang === 'bn'
-                        ? `${toLocalDigits(result.banglaDob.day, 'bn')} ${result.banglaDob.monthNameBn} ${toLocalDigits(result.banglaDob.year, 'bn')}`
-                        : `${result.banglaDob.day} ${result.banglaDob.monthNameEn} ${result.banglaDob.year}`}
-                    </strong>
-                  </span>
-                  <span aria-hidden="true" className="text-slate-300">
-                    ·
-                  </span>
-                  <span>
-                    {t(lang, 'রাশি:', 'Zodiac:')}{' '}
-                    <strong className="font-medium text-slate-700">
-                      {lang === 'bn' ? result.zodiac.nameBn : result.zodiac.nameEn}
-                    </strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* RIGHT COLUMN: Next Birthday + 10-Year Table + Famous Birthdays Preview */}
-              <div className="space-y-5">
-                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
-                  <div className="pb-3 border-b border-slate-200/80 flex items-center justify-between">
-                    <h2 className="text-base font-semibold text-navy-900">
-                      {t(lang, 'পরবর্তী জন্মদিন', 'Next Birthday')}
-                    </h2>
-                    <span className="text-xs text-slate-500 tabular-nums">
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
                       {t(
                         lang,
-                        `${toLocalDigits(result.nextBirthday.turningAge, 'bn')}-এ পা দেবেন`,
-                        `Turning ${result.nextBirthday.turningAge}`
+                        `${toLocalDigits(result.totalMonths, 'bn')} মাস পূর্ণ`,
+                        `${result.totalMonths} mo completed`
                       )}
                     </span>
                   </div>
 
-                  {result.nextBirthday.isToday ? (
-                    <div className="py-5 text-center">
-                      <div className="text-2xl font-bold text-navy-800">
-                        {t(lang, 'আজই শুভ জন্মদিন!', 'Happy Birthday today!')}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                    <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
+                      <div className="text-xs text-slate-500">
+                        {t(lang, 'মোট সপ্তাহ ও দিন', 'Age in Weeks & Days')}
+                      </div>
+                      <div className="text-xl font-bold text-slate-900 mt-1 tabular-nums">
+                        {t(
+                          lang,
+                          `${toLocalDigits(babyInfo.totalWeeks, 'bn')} সপ্তাহ ${toLocalDigits(
+                            babyInfo.remDays,
+                            'bn'
+                          )} দিন`,
+                          `${babyInfo.totalWeeks} weeks ${babyInfo.remDays} days`
+                        )}
                       </div>
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-4 max-w-xs mx-auto py-5 text-center">
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                          {t(lang, 'মাস', 'Months')}
-                        </div>
-                        <div className="text-4xl font-bold text-slate-900 tabular-nums mt-1 leading-none">
-                          {toLocalDigits(result.nextBirthday.monthsRemaining, lang)}
-                        </div>
+
+                    <div className="rounded-xl bg-slate-50 p-4 border border-slate-100">
+                      <div className="text-xs text-slate-500">
+                        {t(lang, 'পরবর্তী মাস পূর্তি', 'Next Monthly Milestone')}
                       </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                          {t(lang, 'দিন', 'Days')}
-                        </div>
-                        <div className="text-4xl font-bold text-slate-900 tabular-nums mt-1 leading-none">
-                          {toLocalDigits(result.nextBirthday.daysAfterMonths, lang)}
-                        </div>
+                      <div className="text-base font-bold text-slate-900 mt-1 tabular-nums">
+                        {t(
+                          lang,
+                          `${toLocalDigits(babyInfo.nextMonthIndex, 'bn')} মাস — ${formatCompactBirthday(
+                            babyInfo.nextMonthDate,
+                            'bn'
+                          )}`,
+                          `${babyInfo.nextMonthIndex} mo — ${formatCompactBirthday(
+                            babyInfo.nextMonthDate,
+                            'en'
+                          )}`
+                        )}
                       </div>
                     </div>
-                  )}
-
-                  {/* 10 Upcoming Birthdays List (exact layout match to Screenshot 3 & 4) */}
-                  <div className="pt-2 border-t border-slate-100">
-                    <ul className="divide-y divide-slate-50">
-                      {result.upcoming10Years.map((item) => (
-                        <li
-                          key={item.year}
-                          className="grid grid-cols-2 items-center text-sm"
-                        >
-                          <span className="py-1.5 pr-4 text-slate-700 font-medium tabular-nums border-r border-slate-200/80">
-                            {formatCompactBirthday(item.date, lang)}
-                          </span>
-                          <span className="py-1.5 pl-4 text-slate-600 flex items-center justify-between gap-2">
-                            <span>{getWeekdayName(item.dayOfWeek, lang)}</span>
-                            <span className="text-xs text-slate-400 tabular-nums">
-                              {toLocalDigits(item.turningAge, lang)}
-                            </span>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                {/* Famous Birthdays Preview Card (exact layout match to Screenshot 3!) */}
-                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
-                    <h2 className="text-base font-semibold text-navy-900">
-                      {t(lang, 'বিখ্যাত জন্মদিন', 'Famous birthdays')}
-                    </h2>
-                    {dobParsed && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenFamousForDate(
-                            dobParsed.getMonth() + 1,
-                            dobParsed.getDate()
-                          )
-                        }
-                        aria-label={t(lang, 'সব দেখুন', 'See all famous birthdays')}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-navy-800 hover:bg-sky-50 transition-colors cursor-pointer"
-                      >
-                        <ArrowRight className="w-5 h-5" />
-                      </button>
-                    )}
                   </div>
 
-                  <p className="text-xs sm:text-sm text-slate-500 mt-3 mb-3">
-                    {t(
-                      lang,
-                      'আপনার জন্মদিনেই জন্ম নেওয়া কয়েকজন বিখ্যাত ব্যক্তি:',
-                      'On your day, these notable people were born:'
-                    )}
-                  </p>
-
-                  {famousPreview.length === 0 ? (
-                    <div className="text-sm text-slate-500 py-2">
-                      {t(
-                        lang,
-                        'তালিকা দেখতে ডানপাশের তীর চিহ্নে ক্লিক করুন।',
-                        'Tap the arrow to explore births on this date.'
-                      )}
-                    </div>
-                  ) : (
-                    <ul className="space-y-3">
-                      {famousPreview.map((person) => {
-                        const isOpen = expandedFamousId === person.id;
-                        const displayName =
-                          lang === 'bn' && person.nameBn
-                            ? person.nameBn
-                            : person.name;
-                        const displayDesc =
-                          lang === 'bn' && person.descriptionBn
-                            ? person.descriptionBn
-                            : person.description;
+                  <div className="mt-4 pt-3 border-t border-slate-100">
+                    <p className="text-xs font-semibold text-navy-900 mb-2">
+                      {t(lang, 'সাধারণ ইপিআই টিকার সময়সূচি (রিমাইন্ডার)', 'General BD EPI Timing Guide')}
+                    </p>
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-600">
+                      {EPI_SCHEDULE_NOTES.map((item) => {
+                        const reached = result.totalMonths >= item.months;
                         return (
-                          <li key={person.id} className="text-sm">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedFamousId(isOpen ? null : person.id)
-                              }
-                              className="w-full text-left flex items-start gap-2 group cursor-pointer"
-                            >
-                              <ChevronRight
-                                className={`w-4 h-4 text-slate-400 shrink-0 mt-0.5 transition-transform ${
-                                  isOpen ? 'rotate-90 text-navy-800' : ''
-                                }`}
-                              />
-                              <span className="text-slate-700">
-                                <span className="tabular-nums font-medium text-slate-900">
-                                  {toLocalDigits(person.birthYear, lang)}
-                                </span>{' '}
-                                -{' '}
-                                <span className="underline decoration-slate-300 underline-offset-2 group-hover:text-navy-800 font-medium">
-                                  {displayName}
-                                </span>
-                                , {displayDesc}
-                              </span>
-                            </button>
-                            {isOpen && (
-                              <div className="pl-6 mt-2 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onQuickSave({
-                                      name: displayName,
-                                      dob: `${person.birthYear}-${String(
-                                        person.month
-                                      ).padStart(2, '0')}-${String(
-                                        person.day
-                                      ).padStart(2, '0')}`,
-                                      relation: 'famous',
-                                      description: displayDesc,
-                                    })
-                                  }
-                                  className="min-h-[34px] px-3 py-1 rounded border border-slate-300 text-xs font-semibold text-navy-900 hover:bg-slate-50 cursor-pointer"
-                                >
-                                  {t(lang, 'সেভ', 'SAVE')}
-                                </button>
-                                <a
-                                  href={person.wikiUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded border border-slate-300 text-xs font-semibold text-navy-900 hover:bg-slate-50"
-                                >
-                                  WIKIPEDIA <ArrowRight className="w-3 h-3" />
-                                </a>
-                              </div>
+                          <li key={item.months} className="flex items-center gap-1.5">
+                            {reached ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            ) : (
+                              <Circle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                             )}
+                            <span className={reached ? 'line-through opacity-75' : ''}>
+                              {lang === 'bn' ? item.bn : item.en}
+                            </span>
                           </li>
                         );
                       })}
                     </ul>
-                  )}
+                    <p className="text-[11px] text-slate-500 mt-2.5">
+                      {t(
+                        lang,
+                        '* এটি কেবল সাধারণ তথ্যভিত্তিক রিমাইন্ডার; টিকার সঠিক তারিখের জন্য শিশুর অফিশিয়াল ইপিআই কার্ড ও চিকিৎসকের পরামর্শ অনুসরণ করুন।',
+                        '* General reference only. Always follow your official EPI vaccination card and pediatrician advice.'
+                      )}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            </div>
+              )}
 
-            {/* Birth Profile & Life Milestones full-width card */}
-            {dobParsed && (
-              <div className="mt-5 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
-                  <h2 className="text-base font-semibold text-navy-900">
-                    {t(lang, 'জন্ম পরিচিতি ও মাইলফলক', 'Birth Profile & Milestones')}
-                  </h2>
-                  <span className="text-xs font-medium text-slate-500 tabular-nums">
-                    {t(
-                      lang,
-                      `চলতি বছর পূর্ণ: ${toLocalDigits(result.nextBirthday.progressPercent, 'bn')}%`,
-                      `Year progress: ${result.nextBirthday.progressPercent}%`
-                    )}
-                  </span>
-                </div>
-
-                {/* Year progress bar */}
-                <div className="mt-4 h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full bg-navy-800 rounded-full transition-all duration-300"
-                    style={{ width: `${result.nextBirthday.progressPercent}%` }}
-                  />
-                </div>
-
-                {/* Unboxed metadata row: Generation · Chinese Zodiac · Birthstone · Leap Year */}
-                <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-slate-600">
-                  <span>
-                    {t(lang, 'প্রজন্ম:', 'Generation:')}{' '}
-                    <strong className="font-semibold text-slate-900">
-                      {getGeneration(dobParsed.getFullYear(), lang)}
-                    </strong>
-                  </span>
-                  <span aria-hidden="true" className="text-slate-300">·</span>
-                  <span>
-                    {t(lang, 'চীনা রাশি:', 'Chinese Zodiac:')}{' '}
-                    <strong className="font-semibold text-slate-900">
-                      {getChineseZodiac(dobParsed.getFullYear(), lang)}
-                    </strong>
-                  </span>
-                  <span aria-hidden="true" className="text-slate-300">·</span>
-                  <span>
-                    {t(lang, 'জন্মরত্ন:', 'Birthstone:')}{' '}
-                    <strong className="font-semibold text-slate-900">
-                      {getBirthstone(dobParsed.getMonth(), lang)}
-                    </strong>
-                  </span>
-                  {isLeapYear(dobParsed.getFullYear()) && (
-                    <>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span className="font-medium text-navy-800">
-                        {t(lang, 'লিপ ইয়ারে জন্ম', 'Born in a leap year')}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                {/* LEFT COLUMN: Age Card */}
+                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
+                    <h2 className="text-base font-semibold text-navy-900">
+                      {t(lang, 'বয়স', 'Age')}
+                    </h2>
+                    {personName.trim() && (
+                      <span className="text-xs font-medium text-slate-500 truncate max-w-[180px]">
+                        {personName.trim()}
                       </span>
-                    </>
-                  )}
+                    )}
+                  </div>
+
+                  {/* Big centered YEARS | MONTHS | DAYS */}
+                  <div className="grid grid-cols-3 gap-2 py-6 text-center">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
+                        {t(lang, 'বছর', 'Years')}
+                      </div>
+                      <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
+                        {toLocalDigits(result.ymd.years, lang)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
+                        {t(lang, 'মাস', 'Months')}
+                      </div>
+                      <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
+                        {toLocalDigits(result.ymd.months, lang)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
+                        {t(lang, 'দিন', 'Days')}
+                      </div>
+                      <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
+                        {toLocalDigits(result.ymd.days, lang)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Two-Column Divider Table */}
+                  <div className="pt-2 pb-4 border-t border-slate-100">
+                    <dl className="divide-y divide-slate-50">
+                      {[
+                        {
+                          label: t(lang, 'মোট বছর', 'Total Years'),
+                          val: formatNumber(result.totalYears, lang),
+                        },
+                        {
+                          label: t(lang, 'মোট মাস', 'Total Months'),
+                          val: formatNumber(result.totalMonths, lang),
+                        },
+                        {
+                          label: t(lang, 'মোট সপ্তাহ', 'Total Weeks'),
+                          val: formatNumber(result.totalWeeks, lang),
+                        },
+                        {
+                          label: t(lang, 'মোট দিন', 'Total Days'),
+                          val: formatNumber(result.totalDays, lang),
+                        },
+                        {
+                          label: t(lang, 'মোট ঘণ্টা', 'Total Hours'),
+                          val: formatNumber(
+                            isAsOfToday
+                              ? result.totalHours + nowTime.getHours()
+                              : result.totalHours,
+                            lang
+                          ),
+                        },
+                        {
+                          label: t(lang, 'মোট মিনিট', 'Total Minutes'),
+                          val: formatNumber(
+                            isAsOfToday
+                              ? result.totalMinutes +
+                                  nowTime.getHours() * 60 +
+                                  nowTime.getMinutes()
+                              : result.totalMinutes,
+                            lang
+                          ),
+                        },
+                        {
+                          label: t(lang, 'মোট সেকেন্ড', 'Total Seconds'),
+                          val: formatNumber(
+                            isAsOfToday
+                              ? result.totalSeconds + liveSecondsOfDay
+                              : result.totalSeconds,
+                            lang
+                          ),
+                          accent: true,
+                        },
+                      ].map((row) => (
+                        <div
+                          key={row.label}
+                          className="grid grid-cols-2 items-center text-sm sm:text-[15px]"
+                        >
+                          <dt className="py-2 pr-4 text-slate-600 border-r border-slate-200/80">
+                            {row.label}
+                          </dt>
+                          <dd
+                            className={`py-2 pl-4 font-semibold tabular-nums ${
+                              row.accent ? 'text-navy-800' : 'text-slate-900'
+                            }`}
+                          >
+                            {row.val}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+
+                  {/* Quiet metadata footer: Bangla date & Zodiac */}
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-slate-500">
+                    <span>
+                      {t(lang, 'বাংলা তারিখ:', 'Bangla:')}{' '}
+                      <strong className="font-medium text-slate-700 tabular-nums">
+                        {lang === 'bn'
+                          ? `${toLocalDigits(result.banglaDob.day, 'bn')} ${result.banglaDob.monthNameBn} ${toLocalDigits(result.banglaDob.year, 'bn')}`
+                          : `${result.banglaDob.day} ${result.banglaDob.monthNameEn} ${result.banglaDob.year}`}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">
+                      ·
+                    </span>
+                    <span>
+                      {t(lang, 'রাশি:', 'Zodiac:')}{' '}
+                      <strong className="font-medium text-slate-700">
+                        {lang === 'bn' ? result.zodiac.nameBn : result.zodiac.nameEn}
+                      </strong>
+                    </span>
+                  </div>
                 </div>
 
-                {/* Milestones grid */}
-                <ul className="mt-4 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {result.milestones.map((m) => (
-                    <li
-                      key={m.key}
-                      className="rounded-xl bg-slate-50 p-3.5 border border-slate-100"
-                    >
-                      <div className="text-xs font-semibold text-navy-900">
-                        {lang === 'bn' ? m.labelBn : m.labelEn}
+                {/* RIGHT COLUMN: Next Birthday + 10-Year Table + Famous Birthdays Preview */}
+                <div className="space-y-5">
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
+                    <div className="pb-3 border-b border-slate-200/80 flex items-center justify-between">
+                      <h2 className="text-base font-semibold text-navy-900">
+                        {t(lang, 'পরবর্তী জন্মদিন', 'Next Birthday')}
+                      </h2>
+                      <span className="text-xs text-slate-500 tabular-nums">
+                        {t(
+                          lang,
+                          `${toLocalDigits(result.nextBirthday.turningAge, 'bn')}-এ পা দেবেন`,
+                          `Turning ${result.nextBirthday.turningAge}`
+                        )}
+                      </span>
+                    </div>
+
+                    {result.nextBirthday.isToday ? (
+                      <div className="py-5 text-center">
+                        <div className="text-2xl font-bold text-navy-800">
+                          {t(lang, 'আজই শুভ জন্মদিন!', 'Happy Birthday today!')}
+                        </div>
                       </div>
-                      <div className="text-sm font-medium text-slate-800 tabular-nums mt-1">
-                        {formatCompactBirthday(m.date, lang)}
+                    ) : (
+                      <div className="grid grid-cols-2 gap-4 max-w-xs mx-auto py-5 text-center">
+                        <div>
+                          <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
+                            {t(lang, 'মাস', 'Months')}
+                          </div>
+                          <div className="text-4xl font-bold text-slate-900 tabular-nums mt-1 leading-none">
+                            {toLocalDigits(result.nextBirthday.monthsRemaining, lang)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
+                            {t(lang, 'দিন', 'Days')}
+                          </div>
+                          <div className="text-4xl font-bold text-slate-900 tabular-nums mt-1 leading-none">
+                            {toLocalDigits(result.nextBirthday.daysAfterMonths, lang)}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                        {getWeekdayName(m.dayOfWeek, lang)} ·{' '}
-                        {m.isPast
-                          ? t(lang, 'অতিক্রান্ত', 'Passed')
-                          : m.daysFromAsOf === 0
-                          ? t(lang, 'আজই!', 'Today!')
-                          : t(
-                              lang,
-                              `${formatNumber(m.daysFromAsOf, 'bn')} দিন বাকি`,
-                              `In ${formatNumber(m.daysFromAsOf, 'en')}d`
-                            )}
+                    )}
+
+                    {/* 10 Upcoming Birthdays List */}
+                    <div className="pt-2 border-t border-slate-100">
+                      <ul className="divide-y divide-slate-50">
+                        {result.upcoming10Years.map((item) => (
+                          <li
+                            key={item.year}
+                            className="grid grid-cols-2 items-center text-sm"
+                          >
+                            <span className="py-1.5 pr-4 text-slate-700 font-medium tabular-nums border-r border-slate-200/80">
+                              {formatCompactBirthday(item.date, lang)}
+                            </span>
+                            <span className="py-1.5 pl-4 text-slate-600 flex items-center justify-between gap-2">
+                              <span>{getWeekdayName(item.dayOfWeek, lang)}</span>
+                              <span className="text-xs text-slate-400 tabular-nums">
+                                {toLocalDigits(item.turningAge, lang)}
+                              </span>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Famous Birthdays Preview Card */}
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
+                      <h2 className="text-base font-semibold text-navy-900">
+                        {t(lang, 'বিখ্যাত জন্মদিন', 'Famous birthdays')}
+                      </h2>
+                      {dobParsed && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenFamousForDate(
+                              dobParsed.getMonth() + 1,
+                              dobParsed.getDate()
+                            )
+                          }
+                          aria-label={t(lang, 'সব দেখুন', 'See all famous birthdays')}
+                          className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-navy-800 hover:bg-sky-50 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                        >
+                          <ArrowRight className="w-5 h-5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-slate-500 mt-3 mb-3">
+                      {t(
+                        lang,
+                        'আপনার জন্মদিনেই জন্ম নেওয়া কয়েকজন বিখ্যাত ব্যক্তি:',
+                        'On your day, these notable people were born:'
+                      )}
+                    </p>
+
+                    {famousPreview.length === 0 ? (
+                      <div className="text-sm text-slate-500 py-2">
+                        {t(
+                          lang,
+                          'তালিকা দেখতে ডানপাশের তীর চিহ্নে ক্লিক করুন।',
+                          'Tap the arrow to explore births on this date.'
+                        )}
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    ) : (
+                      <ul className="space-y-3">
+                        {famousPreview.map((person) => {
+                          const isOpen = expandedFamousId === person.id;
+                          const displayName =
+                            lang === 'bn' && person.nameBn
+                              ? person.nameBn
+                              : person.name;
+                          const displayDesc =
+                            lang === 'bn' && person.descriptionBn
+                              ? person.descriptionBn
+                              : person.description;
+                          return (
+                            <li key={person.id} className="text-sm">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedFamousId(isOpen ? null : person.id)
+                                }
+                                className="w-full text-left flex items-start gap-2 group cursor-pointer"
+                              >
+                                <ChevronRight
+                                  className={`w-4 h-4 text-slate-400 shrink-0 mt-0.5 transition-transform ${
+                                    isOpen ? 'rotate-90 text-navy-800' : ''
+                                  }`}
+                                />
+                                <span className="text-slate-700">
+                                  <span className="tabular-nums font-medium text-slate-900">
+                                    {toLocalDigits(person.birthYear, lang)}
+                                  </span>{' '}
+                                  -{' '}
+                                  <span className="underline decoration-slate-300 underline-offset-2 group-hover:text-navy-800 font-medium">
+                                    {displayName}
+                                  </span>
+                                  , {displayDesc}
+                                </span>
+                              </button>
+                              {isOpen && (
+                                <div className="pl-6 mt-2 flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onQuickSave({
+                                        name: displayName,
+                                        dob: `${person.birthYear}-${String(
+                                          person.month
+                                        ).padStart(2, '0')}-${String(
+                                          person.day
+                                        ).padStart(2, '0')}`,
+                                        relation: 'famous',
+                                        eventType: 'birthday',
+                                        description: displayDesc,
+                                      })
+                                    }
+                                    className="min-h-[34px] px-3 py-1 rounded border border-slate-300 text-xs font-semibold text-navy-900 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    {t(lang, 'সেভ', 'SAVE')}
+                                  </button>
+                                  <a
+                                    href={person.wikiUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded border border-slate-300 text-xs font-semibold text-navy-900 hover:bg-slate-50"
+                                  >
+                                    WIKIPEDIA <ArrowRight className="w-3 h-3" />
+                                  </a>
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
               </div>
-            )}
-          </>
-        )}
+
+              {/* Birth Profile & Visual Life Milestones Timeline */}
+              {dobParsed && (
+                <div className="mt-5 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                    <h2 className="text-base font-semibold text-navy-900">
+                      {t(lang, 'জন্ম পরিচিতি ও জীবনের মাইলফলক', 'Birth Profile & Life Timeline')}
+                    </h2>
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
+                      {t(
+                        lang,
+                        `চলতি বছর পূর্ণ: ${toLocalDigits(result.nextBirthday.progressPercent, 'bn')}%`,
+                        `Year progress: ${result.nextBirthday.progressPercent}%`
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Year progress bar */}
+                  <div className="mt-4 h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full bg-navy-800 rounded-full transition-all duration-300"
+                      style={{ width: `${result.nextBirthday.progressPercent}%` }}
+                    />
+                  </div>
+
+                  {/* Unboxed metadata row */}
+                  <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-slate-600">
+                    <span>
+                      {t(lang, 'প্রজন্ম:', 'Generation:')}{' '}
+                      <strong className="font-semibold text-slate-900">
+                        {getGeneration(dobParsed.getFullYear(), lang)}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span>
+                      {t(lang, 'চীনা রাশি:', 'Chinese Zodiac:')}{' '}
+                      <strong className="font-semibold text-slate-900">
+                        {getChineseZodiac(dobParsed.getFullYear(), lang)}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span>
+                      {t(lang, 'জন্মরত্ন:', 'Birthstone:')}{' '}
+                      <strong className="font-semibold text-slate-900">
+                        {getBirthstone(dobParsed.getMonth(), lang)}
+                      </strong>
+                    </span>
+                    {isLeapYear(dobParsed.getFullYear()) && (
+                      <>
+                        <span aria-hidden="true" className="text-slate-300">·</span>
+                        <span className="font-medium text-navy-800">
+                          {t(lang, 'লিপ ইয়ারে জন্ম', 'Born in a leap year')}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Visual Life Timeline (all 7 milestones in chronological order) */}
+                  <ol className="mt-5 pt-4 border-t border-slate-100 relative space-y-3 pl-7 before:content-[''] before:absolute before:left-[11px] before:top-6 before:bottom-6 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700">
+                    {sortedMilestones.map((m) => (
+                      <li
+                        key={m.key}
+                        className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-4 py-3 border border-slate-100"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -left-[25px] top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center ring-4 ring-white dark:ring-[#122336] ${
+                            m.isPast
+                              ? 'bg-emerald-600 text-white'
+                              : m.daysFromAsOf === 0
+                              ? 'bg-amber-500 text-white'
+                              : 'bg-navy-800 text-white'
+                          }`}
+                        >
+                          {m.isPast ? (
+                            <Check className="w-3 h-3" strokeWidth={3} />
+                          ) : (
+                            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                          )}
+                        </span>
+
+                        <div>
+                          <div className="text-sm font-semibold text-navy-900">
+                            {lang === 'bn' ? m.labelBn : m.labelEn}
+                          </div>
+                          <div className="text-xs text-slate-500 tabular-nums mt-0.5">
+                            {formatCompactBirthday(m.date, lang)} ·{' '}
+                            {getWeekdayName(m.dayOfWeek, lang)}
+                          </div>
+                        </div>
+
+                        <div
+                          className={`text-xs font-semibold tabular-nums ${
+                            m.isPast
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : m.daysFromAsOf === 0
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-navy-800'
+                          }`}
+                        >
+                          {m.isPast
+                            ? t(lang, 'অতিক্রান্ত', 'Completed')
+                            : m.daysFromAsOf === 0
+                            ? t(lang, 'আজই!', 'Today!')
+                            : t(
+                                lang,
+                                `${formatNumber(m.daysFromAsOf, 'bn')} দিন বাকি`,
+                                `In ${formatNumber(m.daysFromAsOf, 'en')}d`
+                              )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Collapsible Recent History (Last 10 Calculations) */}
+          {history.length > 0 && (
+            <div className="mt-5 bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setHistoryOpen((prev) => !prev)}
+                className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-navy-900">
+                  <History className="w-4 h-4" />
+                  {t(
+                    lang,
+                    `সাম্প্রতিক হিসাব (${toLocalDigits(history.length, 'bn')})`,
+                    `Recent Calculations (${history.length})`
+                  )}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-500 transition-transform ${
+                    historyOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {historyOpen && (
+                <div className="px-5 pb-4 border-t border-slate-100">
+                  <div className="flex justify-end py-2">
+                    <button
+                      type="button"
+                      onClick={onClearHistory}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {t(lang, 'সব মুছুন', 'Clear all')}
+                    </button>
+                  </div>
+                  <ul className="divide-y divide-slate-100">
+                    {history.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyHistory(item)}
+                          className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 rounded-lg px-2 transition-colors cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            {item.label && (
+                              <div className="text-xs font-semibold text-navy-900 truncate">
+                                {item.label}
+                              </div>
+                            )}
+                            <div className="text-xs sm:text-sm text-slate-700 tabular-nums">
+                              {formatDMYHyphen(item.dob, lang)} →{' '}
+                              {formatDMYHyphen(item.asOf, lang)}
+                            </div>
+                          </div>
+                          <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -803,9 +1184,7 @@ export function AgeCalculatorView({
               {t(lang, 'আমার তারিখে সংরক্ষণ করুন', 'Save to My Dates')}
             </h3>
             <p className="text-sm text-slate-500 mt-1 tabular-nums">
-              {dobParsed
-                ? formatCompactBirthday(dobParsed, lang)
-                : dob}
+              {dobParsed ? formatCompactBirthday(dobParsed, lang) : dob}
             </p>
             <form onSubmit={handleConfirmSave} className="mt-4 space-y-4">
               <div>

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Hind Siliguri", "Outfit", system-ui, -apple-system, sans-serif;
   --font-display: "Outfit", "Hind Siliguri", system-ui, sans-serif;
@@ -16,9 +18,133 @@
     background-color: #f1f5f9;
   }
 
+  html.font-large {
+    font-size: 112.5%;
+  }
+
+  html.dark {
+    background-color: #0b1622;
+    color-scheme: dark;
+  }
+
   input[type="date"] {
     color-scheme: light;
   }
+}
+
+/* Cohesive dark-mode surface tuning so every existing card and form stays crisp & legible */
+html.dark body {
+  background-color: #0b1622 !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95 {
+  background-color: #122336 !important;
+  color: #f1f5f9;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80 {
+  background-color: #0f1e2e !important;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #182d44 !important;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300 {
+  border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+html.dark .divide-slate-50 > :not(:first-child),
+html.dark .divide-slate-100 > :not(:first-child) {
+  border-color: rgba(148, 163, 184, 0.12) !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-navy-900,
+html.dark .text-navy-800 {
+  color: #93c5fd !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #f1f5f9;
+}
+
+html.dark select option {
+  background-color: #122336;
+  color: #f1f5f9;
+}
+
+html.dark .bg-emerald-50\/80 {
+  background-color: rgba(6, 78, 59, 0.45) !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
+  color: #d1fae5 !important;
+}
+
+html.dark .bg-amber-50\/80 {
+  background-color: rgba(120, 53, 15, 0.4) !important;
+  border-color: rgba(251, 191, 36, 0.4) !important;
+  color: #fef3c7 !important;
+}
+
+html.dark .bg-rose-50\/80 {
+  background-color: rgba(136, 19, 55, 0.45) !important;
+  border-color: rgba(251, 113, 133, 0.4) !important;
+  color: #ffe4e6 !important;
+}
+
+html.dark .text-amber-900,
+html.dark .text-amber-800 {
+  color: #fde68a !important;
+}
+
+html.dark .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.35) !important;
+}
+
+/* Keep primary light action button on Splash Screen readable */
+html.dark .splash-light-btn {
+  background-color: #ffffff !important;
+  color: #0a3154 !important;
+}
+
+html.dark .bg-navy-800 .bg-white,
+html.dark .mode-active-pill {
+  background-color: #ffffff !important;
+  color: #0a3154 !important;
+}
+
+html.dark .bg-navy-800 .bg-white select,
+html.dark .bg-navy-800 .bg-white .text-slate-900 {
+  color: #0f172a !important;
+}
+
+html.dark .bg-navy-800 .bg-white select option {
+  background-color: #ffffff;
+  color: #0f172a;
 }
 
 .tabular-nums {

@@ -4,22 +4,41 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Cake, Calculator, ClipboardList } from 'lucide-react';
+import { BookOpen, Cake, Calculator, ClipboardList, Menu, Moon, Sun } from 'lucide-react';
 import { AgeCalculatorView } from './components/AgeCalculatorView';
+import { DrawerToolsModal } from './components/DrawerToolsModal';
 import { FamousBirthdaysView } from './components/FamousBirthdaysView';
+import { GreetingCardModal } from './components/GreetingCardModal';
 import { LifeFactsView } from './components/LifeFactsView';
 import { SavedBirthdaysView } from './components/SavedBirthdaysView';
+import { SideDrawer } from './components/SideDrawer';
 import { SplashScreen } from './components/SplashScreen';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
-import { CalcMode, Lang, SavedBirthday, TabId } from './types';
+import {
+  CalcMode,
+  DrawerToolId,
+  FontScale,
+  HistoryEntry,
+  Lang,
+  SavedBirthday,
+  TabId,
+  ThemeMode,
+  UserProfile,
+} from './types';
 import { getTodayDate, parseLocalDate, toDateInputValue } from './utils/ageCalc';
 import { t, toLocalDigits } from './utils/i18n';
 import { initAdMob } from './services/admob';
+import { syncNativeReminder } from './services/notifications';
 
 const STORAGE_KEYS = {
   lang: 'boyosh_khata_lang',
   dob: 'boyosh_khata_dob',
   birthdays: 'boyosh_khata_birthdays',
+  theme: 'boyosh_khata_theme',
+  font: 'boyosh_khata_font',
+  history: 'boyosh_khata_history',
+  lastBackup: 'boyosh_khata_last_backup',
+  profile: 'boyosh_khata_profile',
 };
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -35,6 +54,12 @@ function readStorage<T>(key: string, fallback: T): T {
 export default function App() {
   const [lang, setLang] = useState<Lang>(() =>
     readStorage<Lang>(STORAGE_KEYS.lang, 'bn') === 'en' ? 'en' : 'bn'
+  );
+  const [theme, setTheme] = useState<ThemeMode>(() =>
+    readStorage<ThemeMode>(STORAGE_KEYS.theme, 'light') === 'dark' ? 'dark' : 'light'
+  );
+  const [fontScale, setFontScale] = useState<FontScale>(() =>
+    readStorage<FontScale>(STORAGE_KEYS.font, 'normal') === 'large' ? 'large' : 'normal'
   );
   const [activeTab, setActiveTab] = useState<TabId>('calculator');
   const [calcMode, setCalcMode] = useState<CalcMode>('age');
@@ -52,6 +77,27 @@ export default function App() {
   const [birthdays, setBirthdays] = useState<SavedBirthday[]>(() =>
     readStorage<SavedBirthday[]>(STORAGE_KEYS.birthdays, [])
   );
+  const [history, setHistory] = useState<HistoryEntry[]>(() => {
+    const raw = readStorage<HistoryEntry[]>(STORAGE_KEYS.history, []);
+    return Array.isArray(raw) ? raw.slice(0, 10) : [];
+  });
+  const [lastBackupAt, setLastBackupAt] = useState<number>(() => {
+    const stored = readStorage<number>(STORAGE_KEYS.lastBackup, 0);
+    return typeof stored === 'number' && stored > 0 ? stored : Date.now();
+  });
+  const [greetingCardState, setGreetingCardState] = useState<{
+    open: boolean;
+    name?: string;
+    dob?: string;
+  }>({ open: false });
+
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(() => {
+    const raw = readStorage<UserProfile | null>(STORAGE_KEYS.profile, null);
+    return raw && typeof raw.dob === 'string' && parseLocalDate(raw.dob) ? raw : null;
+  });
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeTool, setActiveTool] = useState<DrawerToolId | null>(null);
+
   const [toast, setToast] = useState<string | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -68,6 +114,24 @@ export default function App() {
 
   useEffect(() => {
     try {
+      window.localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(theme));
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.font, JSON.stringify(fontScale));
+      document.documentElement.classList.toggle('font-large', fontScale === 'large');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [fontScale]);
+
+  useEffect(() => {
+    try {
       window.localStorage.setItem(STORAGE_KEYS.dob, JSON.stringify(dob));
     } catch {
       // Ignore storage errors
@@ -81,6 +145,34 @@ export default function App() {
       // Ignore storage errors
     }
   }, [birthdays]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [history]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.lastBackup, JSON.stringify(lastBackupAt));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [lastBackupAt]);
+
+  useEffect(() => {
+    try {
+      if (userProfile) {
+        window.localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(userProfile));
+      } else {
+        window.localStorage.removeItem(STORAGE_KEYS.profile);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [userProfile]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -104,6 +196,82 @@ export default function App() {
     };
   }, [showSplash]);
 
+  const handleAddHistory = useCallback(
+    (entryDob: string, entryAsOf: string, label?: string) => {
+      setHistory((prev) => {
+        const cleanLabel = label?.trim() || undefined;
+        const head = prev[0];
+        if (
+          head &&
+          head.dob === entryDob &&
+          head.asOf === entryAsOf &&
+          (head.label || undefined) === cleanLabel
+        ) {
+          return prev;
+        }
+        const filtered = prev.filter(
+          (item) =>
+            !(
+              item.dob === entryDob &&
+              item.asOf === entryAsOf &&
+              (item.label || undefined) === cleanLabel
+            )
+        );
+        const next: HistoryEntry = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          dob: entryDob,
+          asOf: entryAsOf,
+          label: cleanLabel,
+          createdAt: Date.now(),
+        };
+        return [next, ...filtered].slice(0, 10);
+      });
+    },
+    []
+  );
+
+  const handleClearHistory = useCallback(() => {
+    setHistory([]);
+    showToast(t(lang, 'হিসাবের ইতিহাস মুছে ফেলা হয়েছে', 'History cleared'));
+  }, [lang, showToast]);
+
+  const handleOpenGreetingCard = useCallback((name?: string, cardDob?: string) => {
+    setGreetingCardState({ open: true, name, dob: cardDob });
+  }, []);
+
+  const handleExportBackup = useCallback(() => {
+    if (birthdays.length === 0) return;
+    const todayStr = toDateInputValue(getTodayDate());
+    const blob = new Blob([JSON.stringify(birthdays, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `my-dates-backup-${todayStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setLastBackupAt(Date.now());
+    showToast(t(lang, 'ব্যাকআপ ফাইল ডাউনলোড হয়েছে', 'Backup downloaded'));
+  }, [birthdays, lang, showToast]);
+
+  const handleLoadProfileInCalculator = useCallback((profile: UserProfile) => {
+    setPersonName(profile.name);
+    setDob(parseLocalDate(profile.dob) ? profile.dob : '1990-01-01');
+    setAsOf(toDateInputValue(getTodayDate()));
+    setCalcMode('age');
+    setActiveTab('calculator');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleJumpToCalcMode = useCallback((mode: CalcMode) => {
+    setCalcMode(mode);
+    setActiveTab('calculator');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleAddBirthday = (entry: Omit<SavedBirthday, 'id' | 'createdAt'>) => {
     const exists = birthdays.some(
       (b) => b.name.toLowerCase() === entry.name.toLowerCase() && b.dob === entry.dob
@@ -116,10 +284,12 @@ export default function App() {
     }
     const newItem: SavedBirthday = {
       ...entry,
+      eventType: entry.eventType || 'birthday',
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       createdAt: Date.now(),
     };
     setBirthdays((prev) => [newItem, ...prev]);
+    void syncNativeReminder(newItem, lang);
     showToast(
       t(
         lang,
@@ -133,14 +303,26 @@ export default function App() {
     id: string,
     entry: Omit<SavedBirthday, 'id' | 'createdAt'>
   ) => {
+    let updated: SavedBirthday | null = null;
     setBirthdays((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...entry } : item))
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        updated = { ...item, ...entry };
+        return updated;
+      })
     );
+    if (updated) {
+      void syncNativeReminder(updated, lang);
+    }
     showToast(t(lang, 'তথ্য আপডেট হয়েছে', 'Date updated'));
   };
 
   const handleDeleteBirthday = (id: string) => {
+    const target = birthdays.find((item) => item.id === id);
     setBirthdays((prev) => prev.filter((item) => item.id !== id));
+    if (target) {
+      void syncNativeReminder({ ...target, reminderEnabled: false }, lang);
+    }
     showToast(t(lang, 'তালিকা থেকে মুছে ফেলা হয়েছে', 'Removed from My Dates'));
   };
 
@@ -213,18 +395,28 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F1F5F9] text-slate-900">
-      {/* Deep Navy Sticky Top Bar matching Screenshots */}
+    <div className="min-h-screen flex flex-col bg-[#F1F5F9] dark:bg-[#0B1622] text-slate-900 dark:text-slate-100">
+      {/* Deep Navy Sticky Top Bar */}
       <header className="sticky top-0 z-30 bg-navy-800 text-white border-b border-white/10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-6">
-          {/* Zone 1: Brand Title */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('calculator')}
-            className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {t(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator')}
-          </button>
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-5">
+          {/* Zone 1: Menu Drawer Button + Brand Title */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label={t(lang, 'মেনু খুলুন', 'Open menu')}
+              className="w-9 h-9 -ml-1 inline-flex items-center justify-center rounded-full text-white hover:bg-white/15 active:scale-95 transition-all cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" strokeWidth={2.2} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('calculator')}
+              className="text-[15px] sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {t(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator')}
+            </button>
+          </div>
 
           {/* Zone 2: 4 single-line text nav tabs (Desktop) */}
           <nav
@@ -256,14 +448,48 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Language toggle */}
-          <button
-            type="button"
-            onClick={() => setLang((prev) => (prev === 'bn' ? 'en' : 'bn'))}
-            className="min-h-[34px] px-3.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {lang === 'bn' ? 'English' : 'বাংলা'}
-          </button>
+          {/* Zone 3: Font size, Dark Mode & Language toggles */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setFontScale((prev) => (prev === 'normal' ? 'large' : 'normal'))
+              }
+              title={t(lang, 'লেখার আকার পরিবর্তন', 'Toggle font size')}
+              aria-label={t(lang, 'লেখার আকার পরিবর্তন', 'Toggle font size')}
+              aria-pressed={fontScale === 'large'}
+              className={`min-h-[32px] min-w-[32px] px-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                fontScale === 'large'
+                  ? 'bg-white text-navy-900'
+                  : 'bg-white/15 hover:bg-white/25 text-white'
+              }`}
+            >
+              {fontScale === 'large' ? 'A+' : 'A'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              title={t(lang, 'ডার্ক / লাইট মোড', 'Toggle dark mode')}
+              aria-label={t(lang, 'ডার্ক / লাইট মোড', 'Toggle dark mode')}
+              aria-pressed={theme === 'dark'}
+              className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLang((prev) => (prev === 'bn' ? 'en' : 'bn'))}
+              className="min-h-[32px] px-2.5 sm:px-3.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {lang === 'bn' ? 'EN' : 'বাং'}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -280,6 +506,15 @@ export default function App() {
             setAsOf={setAsOf}
             personName={personName}
             setPersonName={setPersonName}
+            birthdays={birthdays}
+            history={history}
+            onAddHistory={handleAddHistory}
+            onClearHistory={handleClearHistory}
+            onOpenMyDates={() => {
+              setActiveTab('dates');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenGreetingCard={handleOpenGreetingCard}
             onQuickSave={handleAddBirthday}
             onOpenFamousForDate={handleOpenFamousForDate}
             onNotify={showToast}
@@ -290,6 +525,9 @@ export default function App() {
           <SavedBirthdaysView
             lang={lang}
             birthdays={birthdays}
+            lastBackupAt={lastBackupAt}
+            onBackupDone={() => setLastBackupAt(Date.now())}
+            onOpenGreetingCard={handleOpenGreetingCard}
             onAdd={handleAddBirthday}
             onUpdate={handleUpdateBirthday}
             onDelete={handleDeleteBirthday}
@@ -311,7 +549,7 @@ export default function App() {
         {activeTab === 'facts' && <LifeFactsView lang={lang} dob={dob} />}
       </main>
 
-      {/* Quiet Footer with Privacy Policy (non-sticky, visible on desktop & mobile) */}
+      {/* Quiet Footer with Privacy Policy */}
       <footer
         className={`max-w-5xl w-full mx-auto px-4 sm:px-6 pt-2 ${
           hasNativeBanner ? 'pb-36 md:pb-24' : 'pb-20 md:pb-8'
@@ -333,7 +571,7 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Deep Navy Mobile Bottom Navigation Bar matching all 4 screenshots */}
+      {/* Deep Navy Mobile Bottom Navigation Bar */}
       <nav
         aria-label={t(lang, 'মোবাইল নেভিগেশন', 'Mobile navigation')}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-navy-800 text-white border-t border-white/10"
@@ -384,9 +622,57 @@ export default function App() {
         />
       )}
 
+      {/* Greeting Card Maker Modal */}
+      {greetingCardState.open && (
+        <GreetingCardModal
+          lang={lang}
+          initialName={greetingCardState.name}
+          initialDob={greetingCardState.dob}
+          onClose={() => setGreetingCardState({ open: false })}
+          onNotify={showToast}
+        />
+      )}
+
       {/* Privacy Policy Modal */}
       {showPrivacy && (
         <PrivacyPolicyModal lang={lang} onClose={() => setShowPrivacy(false)} />
+      )}
+
+      {/* Side Navigation Drawer */}
+      <SideDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        lang={lang}
+        onChangeLang={setLang}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        fontScale={fontScale}
+        onToggleFontScale={() =>
+          setFontScale((prev) => (prev === 'normal' ? 'large' : 'normal'))
+        }
+        userProfile={userProfile}
+        onSaveProfile={setUserProfile}
+        onLoadProfileInCalculator={handleLoadProfileInCalculator}
+        savedCount={birthdays.length}
+        historyCount={history.length}
+        onOpenTool={setActiveTool}
+        onJumpToCalcMode={handleJumpToCalcMode}
+        onOpenGreetingCard={() => handleOpenGreetingCard(personName.trim() || undefined, dob)}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBirthdays}
+        onClearHistory={handleClearHistory}
+        onOpenPrivacy={() => setShowPrivacy(true)}
+        onNotify={showToast}
+      />
+
+      {/* Drawer Extra Tools Modal */}
+      {activeTool && (
+        <DrawerToolsModal
+          tool={activeTool}
+          lang={lang}
+          defaultDob={userProfile?.dob || dob}
+          onClose={() => setActiveTool(null)}
+        />
       )}
     </div>
   );

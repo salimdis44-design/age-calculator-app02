@@ -263,9 +263,12 @@ export function calculateAge(dobStr: string, asOfStr: string): AgeResult | null 
     ? 100
     : Math.min(99, Math.max(0, Math.round((elapsedThisYear / yearSpan) * 100)));
 
-  // Milestones
+  // Milestones (5k, 10k, 15k, 20k, 25k days + round birthday + half birthday)
+  const fiveKDate = addDays(dob, 5000);
   const tenKDate = addDays(dob, 10000);
+  const fifteenKDate = addDays(dob, 15000);
   const twentyKDate = addDays(dob, 20000);
+  const twentyFiveKDate = addDays(dob, 25000);
   const nextRoundAge = Math.ceil((ymd.years + 1) / 5) * 5;
   const roundAgeDate = addYearsClamped(dob, nextRoundAge);
   const halfBdayCandidate = addMonthsClamped(nextBdayDate, -6);
@@ -275,15 +278,6 @@ export function calculateAge(dobStr: string, asOfStr: string): AgeResult | null 
       : addMonthsClamped(nextBdayDate, 6);
 
   const milestones: AgeResult['milestones'] = [
-    {
-      key: 'ten_k',
-      labelBn: '১০,০০০তম দিন',
-      labelEn: '10,000th Day',
-      date: tenKDate,
-      dayOfWeek: tenKDate.getDay(),
-      daysFromAsOf: diffInCalendarDays(asOf, tenKDate),
-      isPast: diffInCalendarDays(asOf, tenKDate) < 0,
-    },
     {
       key: 'round_age',
       labelBn: `${nextRoundAge}তম জন্মদিন`,
@@ -303,6 +297,33 @@ export function calculateAge(dobStr: string, asOfStr: string): AgeResult | null 
       isPast: false,
     },
     {
+      key: 'five_k',
+      labelBn: '৫,০০০তম দিন',
+      labelEn: '5,000th Day',
+      date: fiveKDate,
+      dayOfWeek: fiveKDate.getDay(),
+      daysFromAsOf: diffInCalendarDays(asOf, fiveKDate),
+      isPast: diffInCalendarDays(asOf, fiveKDate) < 0,
+    },
+    {
+      key: 'ten_k',
+      labelBn: '১০,০০০তম দিন',
+      labelEn: '10,000th Day',
+      date: tenKDate,
+      dayOfWeek: tenKDate.getDay(),
+      daysFromAsOf: diffInCalendarDays(asOf, tenKDate),
+      isPast: diffInCalendarDays(asOf, tenKDate) < 0,
+    },
+    {
+      key: 'fifteen_k',
+      labelBn: '১৫,০০০তম দিন',
+      labelEn: '15,000th Day',
+      date: fifteenKDate,
+      dayOfWeek: fifteenKDate.getDay(),
+      daysFromAsOf: diffInCalendarDays(asOf, fifteenKDate),
+      isPast: diffInCalendarDays(asOf, fifteenKDate) < 0,
+    },
+    {
       key: 'twenty_k',
       labelBn: '২০,০০০তম দিন',
       labelEn: '20,000th Day',
@@ -310,6 +331,15 @@ export function calculateAge(dobStr: string, asOfStr: string): AgeResult | null 
       dayOfWeek: twentyKDate.getDay(),
       daysFromAsOf: diffInCalendarDays(asOf, twentyKDate),
       isPast: diffInCalendarDays(asOf, twentyKDate) < 0,
+    },
+    {
+      key: 'twenty_five_k',
+      labelBn: '২৫,০০০তম দিন',
+      labelEn: '25,000th Day',
+      date: twentyFiveKDate,
+      dayOfWeek: twentyFiveKDate.getDay(),
+      daysFromAsOf: diffInCalendarDays(asOf, twentyFiveKDate),
+      isPast: diffInCalendarDays(asOf, twentyFiveKDate) < 0,
     },
   ];
 
@@ -444,3 +474,173 @@ export function calculateAgeDifference(dob1Str: string, dob2Str: string): AgeDif
     totalDays,
   };
 }
+
+export interface WorkingDaysResult {
+  totalDaysInclusive: number;
+  workingDays: number;
+  weekendDays: number;
+  weeks: number;
+  remainingDays: number;
+}
+
+/**
+ * Counts working days and weekend days between start and end (inclusive).
+ * weekendDays: JS weekday indices (0=Sun, 5=Fri, 6=Sat).
+ */
+export function calcWorkingDays(
+  startStr: string,
+  endStr: string,
+  weekendDayIndices: number[]
+): WorkingDaysResult | null {
+  const s0 = parseLocalDate(startStr);
+  const e0 = parseLocalDate(endStr);
+  if (!s0 || !e0) return null;
+
+  const start = diffInCalendarDays(s0, e0) >= 0 ? s0 : e0;
+  const end = diffInCalendarDays(s0, e0) >= 0 ? e0 : s0;
+  const totalSpan = diffInCalendarDays(start, end);
+  const totalDaysInclusive = totalSpan + 1;
+
+  // Fast exact math using full weeks + remainder (handles 100-year spans instantly)
+  const weekendSet = new Set(weekendDayIndices);
+  const fullWeeks = Math.floor(totalDaysInclusive / 7);
+  const remainder = totalDaysInclusive % 7;
+
+  let weekendDays = fullWeeks * weekendSet.size;
+  const startDow = start.getDay();
+  for (let i = 0; i < remainder; i++) {
+    if (weekendSet.has((startDow + i) % 7)) {
+      weekendDays += 1;
+    }
+  }
+
+  return {
+    totalDaysInclusive,
+    workingDays: Math.max(0, totalDaysInclusive - weekendDays),
+    weekendDays,
+    weeks: fullWeeks,
+    remainingDays: remainder,
+  };
+}
+
+export interface RetirementResult {
+  retirementDate: Date;
+  prlStartDate: Date;
+  isRetired: boolean;
+  isInPRL: boolean;
+  remainingYMD: YMD;
+  remainingDays: number;
+  remainingWorkingDays: number;
+  progressPercent: number;
+}
+
+export function calcRetirement(
+  dobStr: string,
+  retirementAge: number,
+  asOfStr?: string
+): RetirementResult | null {
+  const dob = parseLocalDate(dobStr);
+  const asOf = asOfStr ? parseLocalDate(asOfStr) : getTodayDate();
+  if (!dob || !asOf || retirementAge < 1 || retirementAge > 100) return null;
+
+  const retirementDate = addYearsClamped(dob, retirementAge);
+  const prlStartDate = addYearsClamped(retirementDate, -1);
+
+  const totalLifeSpan = Math.max(1, diffInCalendarDays(dob, retirementDate));
+  const elapsed = diffInCalendarDays(dob, asOf);
+  const remainingDaysRaw = diffInCalendarDays(asOf, retirementDate);
+  const isRetired = remainingDaysRaw < 0;
+  const isInPRL = !isRetired && diffInCalendarDays(prlStartDate, asOf) >= 0;
+
+  const workingStats = !isRetired
+    ? calcWorkingDays(toDateInputValue(asOf), toDateInputValue(retirementDate), [5, 6])
+    : null;
+
+  return {
+    retirementDate,
+    prlStartDate,
+    isRetired,
+    isInPRL,
+    remainingYMD: isRetired ? calcYMD(retirementDate, asOf) : calcYMD(asOf, retirementDate),
+    remainingDays: Math.abs(remainingDaysRaw),
+    remainingWorkingDays: workingStats ? workingStats.workingDays : 0,
+    progressPercent: Math.min(100, Math.max(0, Math.round((elapsed / totalLifeSpan) * 100))),
+  };
+}
+
+export interface EventCountdown {
+  targetDate: Date;
+  daysRemaining: number; // negative if one-time event already passed
+  monthsRemaining: number;
+  daysAfterMonths: number;
+  isToday: boolean;
+  isPast: boolean;
+  yearsCompleted: number;
+}
+
+export function getEventCountdown(
+  dateStr: string,
+  recurring: 'yearly' | 'monthly' | 'once',
+  todayStr?: string
+): EventCountdown | null {
+  const base = parseLocalDate(dateStr);
+  const today = todayStr ? parseLocalDate(todayStr) : getTodayDate();
+  if (!base || !today) return null;
+
+  if (recurring === 'once') {
+    const diff = diffInCalendarDays(today, base);
+    const ymd = diff >= 0 ? calcYMD(today, base) : calcYMD(base, today);
+    return {
+      targetDate: base,
+      daysRemaining: diff,
+      monthsRemaining: ymd.years * 12 + ymd.months,
+      daysAfterMonths: ymd.days,
+      isToday: diff === 0,
+      isPast: diff < 0,
+      yearsCompleted: 0,
+    };
+  }
+
+  if (recurring === 'monthly') {
+    let target = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      Math.min(base.getDate(), daysInMonth(today.getFullYear(), today.getMonth()))
+    );
+    if (diffInCalendarDays(today, target) < 0) {
+      const nextM = today.getMonth() === 11 ? 0 : today.getMonth() + 1;
+      const nextY = today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear();
+      target = new Date(nextY, nextM, Math.min(base.getDate(), daysInMonth(nextY, nextM)));
+    }
+    const diff = diffInCalendarDays(today, target);
+    const totalMonths = Math.max(
+      0,
+      (target.getFullYear() - base.getFullYear()) * 12 + (target.getMonth() - base.getMonth())
+    );
+    return {
+      targetDate: target,
+      daysRemaining: diff,
+      monthsRemaining: 0,
+      daysAfterMonths: diff,
+      isToday: diff === 0,
+      isPast: false,
+      yearsCompleted: totalMonths,
+    };
+  }
+
+  // Yearly recurring (birthday / anniversary)
+  const target = getNextBirthdayDate(base, today);
+  const diff = diffInCalendarDays(today, target);
+  const ymd = calcYMD(today, target);
+  const ageNow = diffInCalendarDays(base, today) >= 0 ? calcYMD(base, today).years : 0;
+  return {
+    targetDate: target,
+    daysRemaining: diff,
+    monthsRemaining: ymd.months,
+    daysAfterMonths: ymd.days,
+    isToday: diff === 0,
+    isPast: false,
+    yearsCompleted: ageNow,
+  };
+}
+

@@ -72,7 +72,7 @@ export function SplashScreen({
                 onClick={() => onChangeLang(option.code)}
                 className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
                   active
-                    ? 'bg-white text-navy-900 shadow-sm'
+                    ? 'splash-light-btn bg-white text-navy-900 shadow-sm'
                     : 'text-sky-100/85 hover:text-white'
                 }`}
               >
@@ -158,7 +158,7 @@ export function SplashScreen({
         <button
           type="button"
           onClick={handleStart}
-          className="mt-10 min-h-[52px] min-w-[208px] px-8 py-3.5 rounded-full bg-white text-navy-900 font-bold text-base inline-flex items-center justify-center gap-2.5 shadow-lg hover:bg-sky-50 active:scale-[0.97] transition-all cursor-pointer splash-text-delay focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+          className="splash-light-btn mt-10 min-h-[52px] min-w-[208px] px-8 py-3.5 rounded-full bg-white text-navy-900 font-bold text-base inline-flex items-center justify-center gap-2.5 shadow-lg hover:bg-sky-50 active:scale-[0.97] transition-all cursor-pointer splash-text-delay focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
         >
           <span>{t(lang, 'শুরু করুন', 'Start')}</span>
           <ArrowRight className="w-5 h-5" strokeWidth={2.5} />

@@ -1,18 +1,32 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  Bell,
+  CalendarClock,
+  CalendarPlus,
   ChevronDown,
   ChevronUp,
   Copy,
   Download,
   Pencil,
   Plus,
+  Sparkles,
   Trash2,
   Upload,
   User,
   X,
 } from 'lucide-react';
-import { Lang, RelationType, SavedBirthday } from '../types';
-import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
+import { EventType, Lang, RelationType, SavedBirthday } from '../types';
+import { EVENT_TYPE_LABELS } from '../data/wishes';
+import {
+  downloadEventICS,
+  isNativeReminderSupported,
+} from '../services/notifications';
+import {
+  calculateAge,
+  getEventCountdown,
+  getTodayDate,
+  toDateInputValue,
+} from '../utils/ageCalc';
 import {
   formatDMYHyphen,
   getOrdinalSuffix,
@@ -26,6 +40,9 @@ import { DateSelectorBar } from './DateSelectorBar';
 interface SavedBirthdaysViewProps {
   lang: Lang;
   birthdays: SavedBirthday[];
+  lastBackupAt: number;
+  onBackupDone: () => void;
+  onOpenGreetingCard: (name?: string, dob?: string) => void;
   onAdd: (entry: Omit<SavedBirthday, 'id' | 'createdAt'>) => void;
   onUpdate: (id: string, entry: Omit<SavedBirthday, 'id' | 'createdAt'>) => void;
   onDelete: (id: string) => void;
@@ -35,6 +52,20 @@ interface SavedBirthdaysViewProps {
 }
 
 type SortKey = 'name' | 'upcoming' | 'age';
+type FilterKey = 'all' | 'birthdays' | 'events';
+
+const ALL_EVENT_TYPES: EventType[] = [
+  'birthday',
+  'anniversary',
+  'baby',
+  'exam',
+  'expiry',
+  'other',
+];
+
+function allowsFutureDate(type: EventType): boolean {
+  return type === 'exam' || type === 'expiry' || type === 'other';
+}
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -46,6 +77,9 @@ function getInitials(name: string): string {
 export function SavedBirthdaysView({
   lang,
   birthdays,
+  lastBackupAt,
+  onBackupDone,
+  onOpenGreetingCard,
   onAdd,
   onUpdate,
   onDelete,
@@ -55,16 +89,26 @@ export function SavedBirthdaysView({
 }: SavedBirthdaysViewProps) {
   const [sortBy, setSortBy] = useState<SortKey>('upcoming');
   const [sortAsc, setSortAsc] = useState(true);
+  const [filterBy, setFilterBy] = useState<FilterKey>('all');
+  const [dismissBackupTip, setDismissBackupTip] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [relation, setRelation] = useState<RelationType>('family');
+  const [eventType, setEventType] = useState<EventType>('birthday');
+  const [reminderEnabled, setReminderEnabled] = useState(true);
   const [description, setDescription] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const todayStr = toDateInputValue(getTodayDate());
+  const nativeSupported = isNativeReminderSupported();
+
+  const needsBackupReminder =
+    !dismissBackupTip &&
+    birthdays.length >= 3 &&
+    Date.now() - lastBackupAt > 30 * 86400_000;
 
   const handleExportBackup = () => {
     if (birthdays.length === 0) return;
@@ -79,6 +123,7 @@ export function SavedBirthdaysView({
     a.click();
     document.body.removeChild(a);
     window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    onBackupDone();
     onNotify(t(lang, 'ব্যাকআপ ফাইল ডাউনলোড হয়েছে', 'Backup downloaded'));
   };
 
@@ -110,6 +155,8 @@ export function SavedBirthdaysView({
     setName('');
     setDob('1995-01-01');
     setRelation('family');
+    setEventType('birthday');
+    setReminderEnabled(true);
     setDescription('');
     setModalOpen(true);
   };
@@ -119,6 +166,8 @@ export function SavedBirthdaysView({
     setName(entry.name);
     setDob(entry.dob);
     setRelation(entry.relation);
+    setEventType(entry.eventType || 'birthday');
+    setReminderEnabled(entry.reminderEnabled ?? false);
     setDescription(entry.description || '');
     setModalOpen(true);
   };
@@ -127,19 +176,25 @@ export function SavedBirthdaysView({
     e.preventDefault();
     const cleanName = name.trim();
     if (!cleanName || !dob) {
-      onNotify(t(lang, 'নাম ও জন্ম তারিখ উভয়ই দিন', 'Enter both name and date of birth'));
+      onNotify(t(lang, 'নাম ও তারিখ উভয়ই দিন', 'Enter both name and date'));
       return;
     }
-    if (dob > todayStr) {
+    if (!allowsFutureDate(eventType) && dob > todayStr) {
       onNotify(
-        t(lang, 'জন্ম তারিখ ভবিষ্যতের হতে পারে না', 'Date of birth cannot be in the future')
+        t(
+          lang,
+          'এই ইভেন্টের তারিখ ভবিষ্যতের হতে পারে না',
+          'This date cannot be in the future'
+        )
       );
       return;
     }
-    const payload = {
+    const payload: Omit<SavedBirthday, 'id' | 'createdAt'> = {
       name: cleanName,
       dob,
       relation,
+      eventType,
+      reminderEnabled,
       description: description.trim() || undefined,
     };
     if (editingId) {
@@ -151,40 +206,100 @@ export function SavedBirthdaysView({
   };
 
   const handleCopyWish = async (entry: SavedBirthday, turningAge: number) => {
-    const msg =
-      lang === 'bn'
-        ? `শুভ জন্মদিন ${entry.name}! তোমার ${toLocalDigits(
-            turningAge,
-            'bn'
-          )}তম জন্মদিনে অনেক অনেক শুভেচ্ছা ও ভালোবাসা। সুস্থ ও সুন্দর জীবন কামনা করি!`
-        : `Happy ${getOrdinalSuffix(turningAge)} Birthday, ${entry.name}! Wishing you health, joy, and a wonderful year ahead.`;
+    const type: EventType = entry.eventType || 'birthday';
+    let msg: string;
+    if (type === 'anniversary') {
+      msg =
+        lang === 'bn'
+          ? `শুভ বিবাহবার্ষিকী ${entry.name}! একসাথে সুন্দর, সুখী ও দীর্ঘ পথচলা কামনা করি।`
+          : `Happy Anniversary, ${entry.name}! Wishing you many more wonderful years together.`;
+    } else if (type === 'exam' || type === 'expiry' || type === 'other') {
+      const label = EVENT_TYPE_LABELS[type][lang];
+      msg =
+        lang === 'bn'
+          ? `${entry.name} (${label}) — তারিখ: ${formatDMYHyphen(entry.dob, 'bn')}`
+          : `${entry.name} (${label}) — Date: ${formatDMYHyphen(entry.dob, 'en')}`;
+    } else {
+      msg =
+        lang === 'bn'
+          ? `শুভ জন্মদিন ${entry.name}! তোমার ${toLocalDigits(
+              Math.max(1, turningAge),
+              'bn'
+            )}তম জন্মদিনে অনেক অনেক শুভেচ্ছা ও ভালোবাসা। সুস্থ ও সুন্দর জীবন কামনা করি!`
+          : `Happy ${getOrdinalSuffix(
+              Math.max(1, turningAge)
+            )} Birthday, ${entry.name}! Wishing you health, joy, and a wonderful year ahead.`;
+    }
     const ok = await copyToClipboard(msg);
     if (ok) {
-      onNotify(t(lang, 'জন্মদিনের শুভেচ্ছা কপি হয়েছে', 'Birthday wish copied'));
+      onNotify(t(lang, 'শুভেচ্ছা / তথ্য কপি হয়েছে', 'Copied to clipboard'));
     }
   };
 
+  const handleDownloadICS = (entry: SavedBirthday) => {
+    const ok = downloadEventICS(entry, lang);
+    if (ok) {
+      onNotify(
+        t(
+          lang,
+          'ক্যালেন্ডার রিমাইন্ডার (.ics) ডাউনলোড হয়েছে',
+          'Calendar reminder (.ics) downloaded'
+        )
+      );
+    } else {
+      onNotify(
+        t(lang, 'রিমাইন্ডার ফাইল তৈরি হয়নি', 'Could not create reminder file')
+      );
+    }
+  };
+
+  const allEnriched = useMemo(() => {
+    return birthdays.map((entry) => {
+      const type: EventType = entry.eventType || 'birthday';
+      const meta = EVENT_TYPE_LABELS[type];
+      const countdown = getEventCountdown(entry.dob, meta.recurring, todayStr);
+      const calc = allowsFutureDate(type) ? null : calculateAge(entry.dob, todayStr);
+      return { entry, type, meta, countdown, calc };
+    });
+  }, [birthdays, todayStr]);
+
+  const upcoming30 = useMemo(() => {
+    return allEnriched
+      .filter(
+        (item) =>
+          item.countdown !== null &&
+          item.countdown.daysRemaining >= 0 &&
+          item.countdown.daysRemaining <= 30
+      )
+      .sort(
+        (a, b) =>
+          (a.countdown?.daysRemaining ?? 999) - (b.countdown?.daysRemaining ?? 999)
+      );
+  }, [allEnriched]);
+
   const enriched = useMemo(() => {
     const dir = sortAsc ? 1 : -1;
-    return birthdays
-      .map((entry) => ({
-        entry,
-        calc: calculateAge(entry.dob, todayStr),
-      }))
+    return allEnriched
+      .filter((item) => {
+        if (filterBy === 'birthdays') return item.type === 'birthday';
+        if (filterBy === 'events') return item.type !== 'birthday';
+        return true;
+      })
       .sort((a, b) => {
         if (sortBy === 'name') {
           return a.entry.name.localeCompare(b.entry.name) * dir;
         }
         if (sortBy === 'age') {
-          return ((a.calc?.totalDays ?? 0) - (b.calc?.totalDays ?? 0)) * dir;
+          return ((a.calc?.totalDays ?? -1) - (b.calc?.totalDays ?? -1)) * dir;
         }
-        return (
-          ((a.calc?.nextBirthday.daysRemaining ?? 999) -
-            (b.calc?.nextBirthday.daysRemaining ?? 999)) *
-          dir
-        );
+        const ad = a.countdown?.daysRemaining ?? 99999;
+        const bd = b.countdown?.daysRemaining ?? 99999;
+        // Push past one-time events to the bottom when sorting ascending
+        const aScore = ad < 0 ? 1000000 + Math.abs(ad) : ad;
+        const bScore = bd < 0 ? 1000000 + Math.abs(bd) : bd;
+        return (aScore - bScore) * dir;
       });
-  }, [birthdays, sortBy, sortAsc, todayStr]);
+  }, [allEnriched, filterBy, sortBy, sortAsc]);
 
   const sortOptions: Array<{ key: SortKey; bn: string; en: string }> = [
     { key: 'name', bn: 'নাম', en: 'Name' },
@@ -192,9 +307,15 @@ export function SavedBirthdaysView({
     { key: 'age', bn: 'বয়স', en: 'Age' },
   ];
 
+  const filterOptions: Array<{ key: FilterKey; bn: string; en: string }> = [
+    { key: 'all', bn: 'সব', en: 'All' },
+    { key: 'birthdays', bn: 'জন্মদিন', en: 'Birthdays' },
+    { key: 'events', bn: 'ইভেন্ট', en: 'Events' },
+  ];
+
   return (
     <div className="animate-panel pb-20">
-      {/* Navy Sort Bar matching Screenshot 1 (right phone) */}
+      {/* Navy Sort Bar */}
       <div className="bg-navy-800 -mx-4 px-4 sm:mx-0 sm:px-6 sm:rounded-b-2xl shadow-sm">
         <div className="max-w-3xl mx-auto grid grid-cols-3 h-12 items-center">
           {sortOptions.map((opt) => {
@@ -205,9 +326,7 @@ export function SavedBirthdaysView({
                 type="button"
                 onClick={() => handleSortClick(opt.key)}
                 className={`h-full inline-flex items-center justify-center gap-1 text-sm font-medium transition-colors cursor-pointer ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-sky-200/80 hover:text-white'
+                  isActive ? 'text-white' : 'text-sky-200/80 hover:text-white'
                 }`}
               >
                 <span>{lang === 'bn' ? opt.bn : opt.en}</span>
@@ -223,17 +342,95 @@ export function SavedBirthdaysView({
         </div>
       </div>
 
-      {/* Saved Date Cards */}
-      <div className="max-w-4xl mx-auto mt-4">
-        {/* Quiet Backup / Restore toolbar */}
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <span className="text-xs text-slate-500 tabular-nums">
-            {t(
-              lang,
-              `সংরক্ষিত: ${toLocalDigits(birthdays.length, 'bn')} জন`,
-              `${birthdays.length} saved`
-            )}
-          </span>
+      {/* Main Content */}
+      <div className="max-w-4xl mx-auto mt-4 space-y-4">
+        {/* Quiet Backup Reminder banner */}
+        {needsBackupReminder && (
+          <div className="bg-amber-50/80 border border-amber-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm text-amber-900">
+            <span>
+              {t(
+                lang,
+                'নিরাপত্তার জন্য আপনার সংরক্ষিত তারিখগুলো একটি ব্যাকআপ ফাইলে ডাউনলোড করে রাখুন।',
+                'Consider exporting a backup copy of your saved dates for safekeeping.'
+              )}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="font-semibold underline underline-offset-2 cursor-pointer"
+              >
+                {t(lang, 'ব্যাকআপ নিন', 'Export')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDismissBackupTip(true)}
+                aria-label={t(lang, 'বন্ধ করুন', 'Dismiss')}
+                className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Upcoming 30 Days Summary Strip */}
+        {upcoming30.length > 0 && (
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70">
+            <div className="flex items-center gap-2 text-sm font-semibold text-navy-900 mb-2.5">
+              <CalendarClock className="w-4 h-4" />
+              {t(
+                lang,
+                `আগামী ৩০ দিনে আসন্ন (${toLocalDigits(upcoming30.length, 'bn')})`,
+                `Coming up in 30 days (${upcoming30.length})`
+              )}
+            </div>
+            <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {upcoming30.map(({ entry, meta, countdown }) => (
+                <button
+                  key={`up-${entry.id}`}
+                  type="button"
+                  onClick={() => onOpenInCalculator(entry)}
+                  className="shrink-0 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2 text-left hover:border-navy-600/40 transition-colors cursor-pointer"
+                >
+                  <div className="text-xs font-semibold text-slate-900 whitespace-nowrap">
+                    {entry.name}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums whitespace-nowrap">
+                    {meta[lang]} ·{' '}
+                    {countdown?.isToday
+                      ? t(lang, 'আজই!', 'Today!')
+                      : t(
+                          lang,
+                          `${toLocalDigits(countdown?.daysRemaining ?? 0, 'bn')} দিন পর`,
+                          `in ${countdown?.daysRemaining ?? 0}d`
+                        )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Filter chips + Backup/Restore toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5">
+            {filterOptions.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setFilterBy(opt.key)}
+                className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  filterBy === opt.key
+                    ? 'bg-navy-800 text-white'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {lang === 'bn' ? opt.bn : opt.en}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center gap-2">
             {birthdays.length > 0 && (
               <button
@@ -263,6 +460,7 @@ export function SavedBirthdaysView({
           </div>
         </div>
 
+        {/* Empty State or Cards */}
         {birthdays.length === 0 ? (
           <div className="bg-white rounded-2xl p-10 text-center shadow-sm border border-slate-200/70">
             <div className="w-16 h-16 rounded-full bg-navy-800/10 text-navy-800 flex items-center justify-center mx-auto mb-4">
@@ -274,8 +472,8 @@ export function SavedBirthdaysView({
             <p className="text-sm text-slate-500 mt-1.5 max-w-sm mx-auto">
               {t(
                 lang,
-                'নিচের (+) বাটনে ট্যাপ করে পরিবার, বন্ধু বা বিখ্যাত ব্যক্তিদের জন্মদিন যোগ করুন।',
-                'Tap the + button below to add family, friends, or save celebrities from the Famous tab.'
+                'নিচের (+) বাটনে ট্যাপ করে জন্মদিন, বিবাহবার্ষিকী, পরীক্ষা বা মেয়াদ শেষের তারিখ যোগ করুন।',
+                'Tap + below to save birthdays, anniversaries, baby milestones, exams, or expiry dates.'
               )}
             </p>
             <button
@@ -284,17 +482,51 @@ export function SavedBirthdaysView({
               className="mt-5 min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-navy-800 text-white text-sm font-semibold hover:bg-navy-900 transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              {t(lang, 'নতুন তারিখ যোগ করুন', 'Add Birthday')}
+              {t(lang, 'নতুন তারিখ যোগ করুন', 'Add Date / Event')}
             </button>
+          </div>
+        ) : enriched.length === 0 ? (
+          <div className="bg-white rounded-2xl p-8 text-center shadow-sm border border-slate-200/70 text-sm text-slate-500">
+            {t(lang, 'এই ক্যাটাগরিতে কোনো তারিখ নেই।', 'No saved items match this filter.')}
           </div>
         ) : (
           <div className="space-y-3">
-            {enriched.map(({ entry, calc }) => {
+            {enriched.map(({ entry, type, meta, countdown, calc }) => {
+              const isToday = countdown?.isToday ?? false;
+              const isPastOneTime = countdown?.isPast ?? false;
+              const daysRemaining = countdown?.daysRemaining ?? 0;
+              const nextM = countdown?.monthsRemaining ?? 0;
+              const nextD = countdown?.daysAfterMonths ?? 0;
               const yearsOld = calc?.ymd.years ?? 0;
-              const nextM = calc?.nextBirthday.monthsRemaining ?? 0;
-              const nextD = calc?.nextBirthday.daysAfterMonths ?? 0;
-              const isToday = calc?.nextBirthday.isToday ?? false;
-              const turningAge = calc?.nextBirthday.turningAge ?? 0;
+              const turningAge = isToday ? yearsOld : yearsOld + 1;
+              const canMakeCard = type === 'birthday' || type === 'anniversary' || type === 'baby';
+
+              const countdownText = isToday
+                ? t(lang, 'আজই!', 'Today!')
+                : isPastOneTime
+                ? t(
+                    lang,
+                    `${toLocalDigits(Math.abs(daysRemaining), 'bn')} দিন আগে পেরিয়ে গেছে`,
+                    `${Math.abs(daysRemaining)} days ago`
+                  )
+                : meta.recurring === 'monthly'
+                ? t(
+                    lang,
+                    `${toLocalDigits(daysRemaining, 'bn')} দিন পর (${toLocalDigits(
+                      countdown?.yearsCompleted ?? 0,
+                      'bn'
+                    )} মাস)`,
+                    `in ${daysRemaining}d (${countdown?.yearsCompleted ?? 0} mo)`
+                  )
+                : nextM > 0
+                ? lang === 'bn'
+                  ? `${toLocalDigits(nextM, 'bn')} মাস ${toLocalDigits(nextD, 'bn')} দিন`
+                  : `${nextM} months ${nextD} days`
+                : t(
+                    lang,
+                    `${toLocalDigits(daysRemaining, 'bn')} দিন বাকি`,
+                    `${daysRemaining} days left`
+                  );
 
               return (
                 <article
@@ -302,31 +534,45 @@ export function SavedBirthdaysView({
                   onClick={() => onOpenInCalculator(entry)}
                   className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/70 hover:border-navy-600/40 transition-colors cursor-pointer"
                 >
-                  <div className="flex items-start gap-4">
-                    {/* Circular Avatar matching screenshot */}
+                  <div className="flex items-start gap-3.5 sm:gap-4">
+                    {/* Circular Avatar */}
                     <div
-                      className={`w-13 h-13 sm:w-14 sm:h-14 rounded-full shrink-0 flex items-center justify-center font-bold text-lg ${
+                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full shrink-0 flex items-center justify-center font-bold text-base sm:text-lg ${
                         entry.relation === 'famous'
-                          ? 'bg-sky-100 text-navy-900'
+                          ? 'bg-sky-100 text-navy-900 dark:bg-sky-900/50 dark:text-sky-100'
                           : 'bg-navy-800 text-white'
                       }`}
                     >
                       {entry.relation === 'famous' ? (
                         getInitials(entry.name)
                       ) : (
-                        <User className="w-7 h-7" strokeWidth={2} />
+                        <User className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2} />
                       )}
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs text-slate-500 tabular-nums">
-                        {t(
-                          lang,
-                          `${toLocalDigits(yearsOld, 'bn')} বছর বয়স`,
-                          `${yearsOld} years old`
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 tabular-nums">
+                        <span className="font-semibold text-navy-800">{meta[lang]}</span>
+                        <span>·</span>
+                        <span>{RELATION_LABELS[entry.relation][lang]}</span>
+                        {!allowsFutureDate(type) && calc?.isValid && (
+                          <>
+                            <span>·</span>
+                            <span>
+                              {t(
+                                lang,
+                                `${toLocalDigits(yearsOld, 'bn')} বছর`,
+                                `${yearsOld} yrs`
+                              )}
+                            </span>
+                          </>
                         )}
-                        {' · '}
-                        {RELATION_LABELS[entry.relation][lang]}
+                        {entry.reminderEnabled && (
+                          <Bell
+                            className="w-3.5 h-3.5 text-navy-800 inline"
+                            aria-label={t(lang, 'রিমাইন্ডার চালু', 'Reminder on')}
+                          />
+                        )}
                       </div>
 
                       <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 leading-snug">
@@ -340,57 +586,83 @@ export function SavedBirthdaysView({
 
                       <div className="mt-1.5 text-xs sm:text-sm text-slate-600 space-y-0.5 tabular-nums">
                         <div>
-                          {t(lang, 'জন্মদিন:', 'Birthday:')}{' '}
+                          {t(lang, 'তারিখ:', 'Date:')}{' '}
                           <span className="font-medium text-slate-800">
                             {formatDMYHyphen(entry.dob, lang)}
                           </span>
                         </div>
-                        <div className={isToday ? 'text-navy-800 font-semibold' : ''}>
-                          {t(lang, 'পরবর্তী জন্মদিন:', 'Next Birthday:')}{' '}
-                          {isToday
-                            ? t(lang, 'আজই!', 'Today!')
-                            : lang === 'bn'
-                            ? `${toLocalDigits(nextM, 'bn')} মাস ${toLocalDigits(
-                                nextD,
-                                'bn'
-                              )} দিন`
-                            : `${nextM} months ${nextD} days`}
+                        <div
+                          className={
+                            isToday
+                              ? 'text-navy-800 font-semibold'
+                              : isPastOneTime
+                              ? 'text-slate-500'
+                              : ''
+                          }
+                        >
+                          {meta.recurring === 'once'
+                            ? t(lang, 'অবস্থা:', 'Status:')
+                            : t(lang, 'পরবর্তী:', 'Next:')}{' '}
+                          {countdownText}
                         </div>
                       </div>
-                    </div>
 
-                    {/* Quick actions (stop card click) */}
-                    <div
-                      className="flex flex-col sm:flex-row items-center gap-1 shrink-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleCopyWish(entry, turningAge)}
-                        title={t(lang, 'শুভেচ্ছা কপি', 'Copy birthday wish')}
-                        aria-label={t(lang, 'শুভেচ্ছা কপি', 'Copy birthday wish')}
-                        className="w-9 h-9 inline-flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-navy-900 transition-colors cursor-pointer"
+                      {/* Quick Action Row */}
+                      <div
+                        className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <Copy className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(entry)}
-                        title={t(lang, 'সম্পাদনা', 'Edit')}
-                        aria-label={t(lang, 'সম্পাদনা', 'Edit')}
-                        className="w-9 h-9 inline-flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-navy-900 transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDelete(entry.id)}
-                        title={t(lang, 'মুছুন', 'Delete')}
-                        aria-label={t(lang, 'মুছুন', 'Delete')}
-                        className="w-9 h-9 inline-flex items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                        {canMakeCard && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenGreetingCard(entry.name, entry.dob)}
+                            className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-xs font-medium text-navy-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            {t(lang, 'কার্ড', 'Card')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadICS(entry)}
+                          title={t(
+                            lang,
+                            'ক্যালেন্ডার রিমাইন্ডার (.ics)',
+                            'Add calendar reminder (.ics)'
+                          )}
+                          className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5 text-navy-800" />
+                          {t(lang, 'রিমাইন্ডার', '.ics')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyWish(entry, turningAge)}
+                          title={t(lang, 'শুভেচ্ছা / তথ্য কপি', 'Copy wish / info')}
+                          aria-label={t(lang, 'শুভেচ্ছা / তথ্য কপি', 'Copy wish / info')}
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-navy-900 transition-colors cursor-pointer"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(entry)}
+                          title={t(lang, 'সম্পাদনা', 'Edit')}
+                          aria-label={t(lang, 'সম্পাদনা', 'Edit')}
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-navy-900 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDelete(entry.id)}
+                          title={t(lang, 'মুছুন', 'Delete')}
+                          aria-label={t(lang, 'মুছুন', 'Delete')}
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -400,11 +672,11 @@ export function SavedBirthdaysView({
         )}
       </div>
 
-      {/* Floating Deep Navy (+) Button matching Screenshot 1 */}
+      {/* Floating Deep Navy (+) Button */}
       <button
         type="button"
         onClick={openAddModal}
-        aria-label={t(lang, 'নতুন জন্মদিন যোগ করুন', 'Add new birthday')}
+        aria-label={t(lang, 'নতুন তারিখ যোগ করুন', 'Add new date or event')}
         className="fixed bottom-20 md:bottom-8 right-5 md:right-8 z-30 w-14 h-14 rounded-full bg-navy-800 hover:bg-navy-900 text-white shadow-lg flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
       >
         <Plus className="w-7 h-7" strokeWidth={2.5} />
@@ -413,12 +685,12 @@ export function SavedBirthdaysView({
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-navy-900">
                 {editingId
-                  ? t(lang, 'জন্মদিন সম্পাদনা করুন', 'Edit birthday')
-                  : t(lang, 'নতুন জন্মদিন যোগ করুন', 'Add a birthday')}
+                  ? t(lang, 'তারিখ / ইভেন্ট সম্পাদনা', 'Edit date / event')
+                  : t(lang, 'নতুন তারিখ / ইভেন্ট যোগ করুন', 'Add date / event')}
               </h2>
               <button
                 type="button"
@@ -431,9 +703,35 @@ export function SavedBirthdaysView({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Event Type */}
               <div>
-                <label htmlFor="modal-bday-name" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  {t(lang, 'নাম', 'Name')}
+                <span className="block text-sm font-medium text-slate-700 mb-1.5">
+                  {t(lang, 'ইভেন্টের ধরন', 'Event Type')}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_EVENT_TYPES.map((typeKey) => (
+                    <button
+                      key={typeKey}
+                      type="button"
+                      onClick={() => setEventType(typeKey)}
+                      className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                        eventType === typeKey
+                          ? 'bg-navy-800 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {EVENT_TYPE_LABELS[typeKey][lang]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="modal-bday-name"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
+                  {t(lang, 'নাম / শিরোনাম', 'Name / Title')}
                 </label>
                 <input
                   id="modal-bday-name"
@@ -442,7 +740,11 @@ export function SavedBirthdaysView({
                   maxLength={50}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder={t(lang, 'যেমন: আব্বু, তানভীর', 'e.g. Tanvir, Mom')}
+                  placeholder={t(
+                    lang,
+                    'যেমন: আব্বু, বিসিএস পরীক্ষা, পাসপোর্ট',
+                    'e.g. Mom, BCS Exam, Passport'
+                  )}
                   className="w-full min-h-[46px] px-4 py-2 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
                 />
               </div>
@@ -450,17 +752,24 @@ export function SavedBirthdaysView({
               <DateSelectorBar
                 idPrefix="modal-bday-dob"
                 lang={lang}
-                label={t(lang, 'জন্ম তারিখ', 'Date of birth')}
+                label={
+                  allowsFutureDate(eventType)
+                    ? t(lang, 'ইভেন্টের তারিখ', 'Event Date')
+                    : t(lang, 'তারিখ', 'Date')
+                }
                 value={dob}
                 onChange={setDob}
                 minYear={1800}
-                maxYear={Number(todayStr.slice(0, 4))}
+                maxYear={allowsFutureDate(eventType) ? 2100 : Number(todayStr.slice(0, 4))}
                 variant="field"
                 showWeekday
               />
 
               <div>
-                <label htmlFor="modal-bday-desc" className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label
+                  htmlFor="modal-bday-desc"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
                   {t(lang, 'নোট / পরিচয় (ঐচ্ছিক)', 'Short note (optional)')}
                 </label>
                 <input
@@ -469,14 +778,14 @@ export function SavedBirthdaysView({
                   maxLength={80}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder={t(lang, 'যেমন: স্কুল বন্ধু বা ছোট ভাই', 'e.g. College friend')}
+                  placeholder={t(lang, 'যেমন: স্কুল বন্ধু বা জরুরি নথি', 'e.g. College friend')}
                   className="w-full min-h-[46px] px-4 py-2 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
                 />
               </div>
 
               <div>
                 <span className="block text-sm font-medium text-slate-700 mb-1.5">
-                  {t(lang, 'ধরন', 'Category')}
+                  {t(lang, 'ক্যাটাগরি', 'Category')}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {(['family', 'friend', 'colleague', 'other'] as RelationType[]).map((rel) => (
@@ -484,7 +793,7 @@ export function SavedBirthdaysView({
                       key={rel}
                       type="button"
                       onClick={() => setRelation(rel)}
-                      className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                      className={`min-h-[36px] px-3.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                         relation === rel
                           ? 'bg-navy-800 text-white'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -496,13 +805,39 @@ export function SavedBirthdaysView({
                 </div>
               </div>
 
+              {/* Reminder Toggle */}
+              <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-200/80 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reminderEnabled}
+                  onChange={(e) => setReminderEnabled(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-navy-800"
+                />
+                <span className="text-xs text-slate-700 leading-relaxed">
+                  <strong className="block text-sm font-semibold text-slate-900">
+                    {t(lang, 'রিমাইন্ডার চালু রাখুন (৭ দিন, ১ দিন আগে ও সেদিন)', 'Enable reminder (7d, 1d, same day)')}
+                  </strong>
+                  {nativeSupported
+                    ? t(
+                        lang,
+                        'এই অ্যান্ড্রয়েড অ্যাপে নির্ধারিত সময়ে নোটিফিকেশন আসবে।',
+                        'Local notifications will be scheduled automatically on this device.'
+                      )
+                    : t(
+                        lang,
+                        'ওয়েবে সেভ করার পর প্রতিটি কার্ডের "রিমাইন্ডার" বাটন থেকে (.ics) ফাইল ফোনের ক্যালেন্ডারে যুক্ত করতে পারবেন।',
+                        'On web, use the .ics button on any card to add alerts to Google/Apple Calendar.'
+                      )}
+                </span>
+              </label>
+
               <button
                 type="submit"
                 className="w-full min-h-[48px] mt-2 rounded-xl bg-navy-800 text-white text-sm font-semibold hover:bg-navy-900 transition-colors cursor-pointer"
               >
                 {editingId
-                  ? t(lang, 'পরিবর্তন সেভ করুন', 'Update Birthday')
-                  : t(lang, 'সংরক্ষণ করুন', 'Save Birthday')}
+                  ? t(lang, 'পরিবর্তন সেভ করুন', 'Update Date')
+                  : t(lang, 'সংরক্ষণ করুন', 'Save Date')}
               </button>
             </form>
           </div>

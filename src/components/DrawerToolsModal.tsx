@@ -1,0 +1,754 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Baby,
+  Briefcase,
+  CalendarSync,
+  Check,
+  ChevronDown,
+  Globe,
+  HelpCircle,
+  Moon,
+  Sun,
+  X,
+} from 'lucide-react';
+import { DrawerToolId, Lang } from '../types';
+import {
+  calculateAge,
+  getTodayDate,
+  parseLocalDate,
+  toBanglaDate,
+  toDateInputValue,
+} from '../utils/ageCalc';
+import {
+  BANGLA_MONTH_OPTIONS,
+  WORLD_TIME_CITIES,
+  banglaToGregorian,
+  calcPregnancyEDD,
+  getBanglaMonthLength,
+  getTimeZoneOffsetMinutes,
+  gregorianToHijriApprox,
+} from '../utils/extraTools';
+import {
+  formatCompactBirthday,
+  formatDisplayDate,
+  formatNumber,
+  formatYMD,
+  getWeekdayName,
+  t,
+  toLocalDigits,
+} from '../utils/i18n';
+import { DateSelectorBar } from './DateSelectorBar';
+
+interface DrawerToolsModalProps {
+  tool: DrawerToolId;
+  lang: Lang;
+  defaultDob: string;
+  onClose: () => void;
+}
+
+const FAQ_ITEMS = [
+  {
+    qBn: 'লিপ ইয়ারে (২৯ ফেব্রুয়ারি) জন্ম হলে বয়স ও জন্মদিন কীভাবে হিসাব হয়?',
+    qEn: 'How are leap year (Feb 29) birthdays calculated?',
+    aBn: 'যে বছরগুলোতে ২৯ ফেব্রুয়ারি নেই, সেসব বছরে পরবর্তী জন্মদিনের হিসাব ২৮ ফেব্রুয়ারি ধরে নিখুঁতভাবে দেখানো হয়। মোট দিন ও সপ্তাহ হিসাবের সময় প্রতিটি লিপ ইয়ারের বাড়তি দিন ধরা হয়।',
+    aEn: 'In non-leap years, Feb 29 birthdays safely clamp to Feb 28 for countdowns and upcoming lists. Total days and weeks always include every leap day.',
+  },
+  {
+    qBn: 'বাংলা ও হিজরি তারিখ কি সরকারি/চাঁদ দেখার সাথে হুবহু মিলবে?',
+    qEn: 'Do Bangla and Hijri dates match Bangladesh exactly?',
+    aBn: 'বাংলা তারিখ বাংলা একাডেমির ২০১৯ সালের সংশোধিত বর্ষপঞ্জি (পহেলা বৈশাখ ১৪ এপ্রিল) অনুযায়ী শতভাগ সঠিক। হিজরি তারিখ উম্মুল কুরা হিসাবের ভিত্তিতে আনুমানিক—বাংলাদেশে চাঁদ দেখার ওপর ভিত্তি করে ±১ দিন পার্থক্য হতে পারে।',
+    aEn: 'Bangla dates strictly follow the revised 2019 Bangla Academy calendar (Pohela Boishakh = April 14). Hijri dates use the Umm al-Qura calculation and may vary ±1 day with local moon sighting.',
+  },
+  {
+    qBn: 'জন্মদিন বা ইভেন্টের রিমাইন্ডার কীভাবে কাজ করে?',
+    qEn: 'How do birthday and event reminders work?',
+    aBn: 'ওয়েব/PWA ব্যবহারকারীরা "আমার তারিখ" ট্যাবের প্রতিটি কার্ডে থাকা রিমাইন্ডার (.ics) বাটনে চাপ দিয়ে Google বা Apple Calendar-এ ৭ দিন, ১ দিন আগে ও সেদিনের অ্যালার্ম যুক্ত করতে পারবেন। আর অ্যান্ড্রয়েড APK-তে লোকাল নোটিফিকেশন সাপোর্ট যুক্ত আছে।',
+    aEn: 'On web/PWA, tap the .ics button on any saved card to import 7-day, 1-day, and same-day alarms into Google or Apple Calendar. Native Android APK builds also wire local notifications.',
+  },
+  {
+    qBn: 'আমার সেভ করা তারিখগুলো কোথায় সংরক্ষিত থাকে?',
+    qEn: 'Where are my saved dates stored?',
+    aBn: 'আপনার সব জন্মদিন, ইভেন্ট, প্রোফাইল ও সাম্প্রতিক হিসাব কেবল আপনার নিজের ফোনের ব্রাউজার/অ্যাপে (Local Storage) সংরক্ষিত থাকে—কোনো সার্ভারে পাঠানো হয় না। ফোন বদলানোর আগে "ব্যাকআপ" ফাইল ডাউনলোড করে রাখা ভালো।',
+    aEn: 'Everything is stored locally on your device only—never sent to any server. Remember to export a JSON backup before switching phones or clearing browser data.',
+  },
+  {
+    qBn: 'গর্ভকালীন (EDD) হিসাব কি চিকিৎসা পরামর্শের বিকল্প?',
+    qEn: 'Is the Pregnancy EDD calculator medical advice?',
+    aBn: 'না। এটি কেবল সাধারণ গাণিতিক নিয়ম (Naegele’s rule) অনুযায়ী আনুমানিক সময় জানায়। প্রকৃত তারিখ ও যেকোনো স্বাস্থ্যগত বিষয়ে অবশ্যই চিকিৎসকের পরামর্শ ও আল্ট্রাসনোগ্রাম রিপোর্ট অনুসরণ করুন।',
+    aEn: 'No. It provides an estimate based on standard cycle math (Naegele’s rule). Always consult a qualified doctor and ultrasound reports for accurate care.',
+  },
+];
+
+export function DrawerToolsModal({
+  tool,
+  lang,
+  defaultDob,
+  onClose,
+}: DrawerToolsModalProps) {
+  const todayDate = getTodayDate();
+  const todayStr = toDateInputValue(todayDate);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const meta = {
+    converter: {
+      titleBn: 'তারিখ কনভার্টার (ইংরেজি ↔ বাংলা ও হিজরি)',
+      titleEn: 'Date Converter (EN ↔ BN & Hijri)',
+      Icon: CalendarSync,
+    },
+    service: {
+      titleBn: 'চাকরির মোট মেয়াদ (Service Length)',
+      titleEn: 'Service Length Calculator',
+      Icon: Briefcase,
+    },
+    edd: {
+      titleBn: 'গর্ভকালীন / সম্ভাব্য জন্মতারিখ (EDD)',
+      titleEn: 'Pregnancy Due Date (EDD)',
+      Icon: Baby,
+    },
+    worldTime: {
+      titleBn: 'প্রবাসী সময় (World Time)',
+      titleEn: 'World Time Comparison',
+      Icon: Globe,
+    },
+    faq: {
+      titleBn: 'সাধারণ প্রশ্ন ও সহায়তা (FAQ)',
+      titleEn: 'Help & FAQ',
+      Icon: HelpCircle,
+    },
+  }[tool];
+
+  const HeaderIcon = meta.Icon;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={lang === 'bn' ? meta.titleBn : meta.titleEn}
+      className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-panel"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="bg-navy-800 text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <HeaderIcon className="w-5 h-5 text-sky-200 shrink-0" />
+            <h2 className="text-base sm:text-lg font-bold truncate">
+              {lang === 'bn' ? meta.titleBn : meta.titleEn}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t(lang, 'বন্ধ করুন', 'Close')}
+            className="w-9 h-9 inline-flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="p-5 overflow-y-auto flex-1">
+          {tool === 'converter' && (
+            <DateConverterPanel lang={lang} todayStr={todayStr} />
+          )}
+          {tool === 'service' && (
+            <ServiceLengthPanel lang={lang} todayStr={todayStr} defaultDob={defaultDob} />
+          )}
+          {tool === 'edd' && <PregnancyEDDPanel lang={lang} todayStr={todayStr} />}
+          {tool === 'worldTime' && <WorldTimePanel lang={lang} />}
+          {tool === 'faq' && <FaqPanel lang={lang} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. Date Converter (Gregorian ↔ Bangla & Hijri)                             */
+/* -------------------------------------------------------------------------- */
+function DateConverterPanel({ lang, todayStr }: { lang: Lang; todayStr: string }) {
+  const [dir, setDir] = useState<'g2b' | 'b2g'>('g2b');
+  const [gDateStr, setGDateStr] = useState(todayStr);
+
+  const initialBangla = useMemo(() => toBanglaDate(getTodayDate()), []);
+  const [bYear, setBYear] = useState(initialBangla.year);
+  const [bMonth, setBMonth] = useState(initialBangla.monthIndex);
+  const [bDay, setBDay] = useState(initialBangla.day);
+
+  const maxBDay = getBanglaMonthLength(bYear, bMonth);
+  const safeBDay = Math.min(bDay, maxBDay);
+
+  const activeGregDate = useMemo(() => {
+    if (dir === 'g2b') return parseLocalDate(gDateStr);
+    return banglaToGregorian(bYear, bMonth, safeBDay);
+  }, [dir, gDateStr, bYear, bMonth, safeBDay]);
+
+  const activeBangla = useMemo(
+    () => (activeGregDate ? toBanglaDate(activeGregDate) : null),
+    [activeGregDate]
+  );
+  const activeHijri = useMemo(
+    () => (activeGregDate ? gregorianToHijriApprox(activeGregDate) : null),
+    [activeGregDate]
+  );
+
+  const banglaYearRange = useMemo(() => {
+    const arr: number[] = [];
+    for (let y = 1500; y >= 1300; y--) arr.push(y);
+    return arr;
+  }, []);
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
+        <button
+          type="button"
+          onClick={() => setDir('g2b')}
+          className={`min-h-[38px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            dir === 'g2b'
+              ? 'bg-navy-800 text-white shadow-xs'
+              : 'text-slate-700 hover:bg-white/60'
+          }`}
+        >
+          {t(lang, 'ইংরেজি → বাংলা ও হিজরি', 'Gregorian → BN & Hijri')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setDir('b2g')}
+          className={`min-h-[38px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            dir === 'b2g'
+              ? 'bg-navy-800 text-white shadow-xs'
+              : 'text-slate-700 hover:bg-white/60'
+          }`}
+        >
+          {t(lang, 'বাংলা → ইংরেজি ও হিজরি', 'Bangla → EN & Hijri')}
+        </button>
+      </div>
+
+      {dir === 'g2b' ? (
+        <DateSelectorBar
+          idPrefix="conv-greg"
+          lang={lang}
+          label={t(lang, 'ইংরেজি তারিখ নির্বাচন করুন', 'Select Gregorian date')}
+          value={gDateStr}
+          onChange={setGDateStr}
+          minYear={1900}
+          maxYear={2100}
+          variant="field"
+          showWeekday
+        />
+      ) : (
+        <div className="space-y-1.5">
+          <span className="block text-sm font-medium text-slate-700">
+            {t(lang, 'বাংলা তারিখ নির্বাচন করুন', 'Select Bangla date')}
+          </span>
+          <div className="grid grid-cols-[1fr_1.4fr_1fr] gap-2">
+            <select
+              value={safeBDay}
+              onChange={(e) => setBDay(Number(e.target.value))}
+              aria-label={t(lang, 'বাংলা দিন', 'Bangla day')}
+              className="min-h-[46px] px-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30"
+            >
+              {Array.from({ length: maxBDay }, (_, i) => i + 1).map((d) => (
+                <option key={d} value={d}>
+                  {toLocalDigits(d, lang)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={bMonth}
+              onChange={(e) => setBMonth(Number(e.target.value))}
+              aria-label={t(lang, 'বাংলা মাস', 'Bangla month')}
+              className="min-h-[46px] px-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-navy-600/30"
+            >
+              {BANGLA_MONTH_OPTIONS.map((m) => (
+                <option key={m.index} value={m.index}>
+                  {lang === 'bn' ? m.bn : m.en}
+                </option>
+              ))}
+            </select>
+            <select
+              value={bYear}
+              onChange={(e) => setBYear(Number(e.target.value))}
+              aria-label={t(lang, 'বাংলা সন', 'Bangla year')}
+              className="min-h-[46px] px-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-navy-600/30"
+            >
+              {banglaYearRange.map((y) => (
+                <option key={y} value={y}>
+                  {toLocalDigits(y, lang)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {activeGregDate && activeBangla && activeHijri && (
+        <div className="space-y-3">
+          <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80">
+            <div className="text-xs font-medium text-slate-500">
+              {t(lang, 'ইংরেজি (Gregorian)', 'Gregorian Date')}
+            </div>
+            <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">
+              {formatDisplayDate(activeGregDate, lang)}
+            </div>
+            <div className="text-xs text-navy-800 font-medium mt-0.5">
+              {getWeekdayName(activeGregDate.getDay(), lang)}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80">
+            <div className="text-xs font-medium text-slate-500">
+              {t(lang, 'বাংলা (সংশোধিত বর্ষপঞ্জি)', 'Bangla (Revised Calendar)')}
+            </div>
+            <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">
+              {lang === 'bn'
+                ? `${toLocalDigits(activeBangla.day, 'bn')} ${activeBangla.monthNameBn} ${toLocalDigits(activeBangla.year, 'bn')} বঙ্গাব্দ`
+                : `${activeBangla.day} ${activeBangla.monthNameEn} ${activeBangla.year} BS`}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80">
+            <div className="text-xs font-medium text-slate-500">
+              {t(lang, 'হিজরি (আনুমানিক)', 'Hijri (Approximate)')}
+            </div>
+            <div className="text-lg font-bold text-slate-900 mt-1 tabular-nums">
+              {lang === 'bn'
+                ? `${toLocalDigits(activeHijri.day, 'bn')} ${activeHijri.monthNameBn} ${toLocalDigits(activeHijri.year, 'bn')} হিজরি`
+                : `${activeHijri.day} ${activeHijri.monthNameEn} ${activeHijri.year} AH`}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1.5">
+              {t(
+                lang,
+                '* চাঁদ দেখার ওপর ভিত্তি করে বাংলাদেশে হিজরি তারিখ ±১ দিন পরিবর্তন হতে পারে।',
+                '* Hijri date may vary by ±1 day depending on local moon sighting.'
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. Service Length Calculator                                               */
+/* -------------------------------------------------------------------------- */
+function ServiceLengthPanel({
+  lang,
+  todayStr,
+  defaultDob,
+}: {
+  lang: Lang;
+  todayStr: string;
+  defaultDob: string;
+}) {
+  const defaultJoin = useMemo(() => {
+    const d = parseLocalDate(defaultDob);
+    if (d) {
+      const candidateYear = Math.min(Number(todayStr.slice(0, 4)), d.getFullYear() + 24);
+      if (candidateYear >= 1950 && candidateYear < Number(todayStr.slice(0, 4))) {
+        return `${candidateYear}-01-01`;
+      }
+    }
+    return `${Math.max(1990, Number(todayStr.slice(0, 4)) - 5)}-01-01`;
+  }, [defaultDob, todayStr]);
+
+  const [joinDate, setJoinDate] = useState(defaultJoin);
+  const [endDate, setEndDate] = useState(todayStr);
+
+  const calc = useMemo(() => calculateAge(joinDate, endDate), [joinDate, endDate]);
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs sm:text-sm text-slate-600">
+        {t(
+          lang,
+          'চাকরিতে যোগদানের তারিখ থেকে শেষ বা আজকের তারিখ পর্যন্ত মোট সার্ভিস লেন্থ হিসাব করুন।',
+          'Calculate total service length between your joining date and today or a target date.'
+        )}
+      </p>
+
+      <div className="space-y-3">
+        <DateSelectorBar
+          idPrefix="svc-join"
+          lang={lang}
+          label={t(lang, 'যোগদানের তারিখ', 'Joining Date')}
+          value={joinDate}
+          onChange={setJoinDate}
+          minYear={1950}
+          maxYear={2100}
+          variant="field"
+          showWeekday
+        />
+        <DateSelectorBar
+          idPrefix="svc-end"
+          lang={lang}
+          label={t(lang, 'শেষ / হিসাবের তারিখ', 'As of / End Date')}
+          value={endDate}
+          onChange={setEndDate}
+          minYear={1950}
+          maxYear={2100}
+          variant="field"
+          showWeekday
+        />
+      </div>
+
+      {!calc?.isValid ? (
+        <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-4 text-sm text-amber-900 text-center">
+          {t(
+            lang,
+            'যোগদানের তারিখ শেষের তারিখের পরে হতে পারে না।',
+            'Joining date cannot be after the end date.'
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3 pt-1">
+          <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-5 text-center">
+            <div className="text-xs font-medium text-slate-500">
+              {t(lang, 'মোট চাকরির মেয়াদ', 'Total Service Length')}
+            </div>
+            <div className="text-2xl sm:text-3xl font-bold text-navy-900 mt-1.5 tabular-nums">
+              {formatYMD(calc.ymd.years, calc.ymd.months, calc.ymd.days, lang)}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-xl bg-slate-50 p-3 border border-slate-200/80">
+              <div className="text-[11px] text-slate-500">{t(lang, 'মোট মাস', 'Months')}</div>
+              <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                {formatNumber(calc.totalMonths, lang)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3 border border-slate-200/80">
+              <div className="text-[11px] text-slate-500">{t(lang, 'মোট সপ্তাহ', 'Weeks')}</div>
+              <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                {formatNumber(calc.totalWeeks, lang)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3 border border-slate-200/80">
+              <div className="text-[11px] text-slate-500">{t(lang, 'মোট দিন', 'Days')}</div>
+              <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
+                {formatNumber(calc.totalDays, lang)}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 px-4 py-3 border border-slate-200/80 text-xs sm:text-sm text-slate-700 flex items-center justify-between gap-2">
+            <span>{t(lang, 'পরবর্তী চাকরির বর্ষপূর্তি:', 'Next work anniversary:')}</span>
+            <strong className="font-semibold text-navy-900 tabular-nums">
+              {calc.nextBirthday.isToday
+                ? t(lang, 'আজই!', 'Today!')
+                : `${formatCompactBirthday(calc.nextBirthday.date, lang)} (${t(
+                    lang,
+                    `${toLocalDigits(calc.nextBirthday.daysRemaining, 'bn')} দিন`,
+                    `${calc.nextBirthday.daysRemaining}d`
+                  )})`}
+            </strong>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. Pregnancy Due Date (EDD) Calculator                                     */
+/* -------------------------------------------------------------------------- */
+function PregnancyEDDPanel({ lang, todayStr }: { lang: Lang; todayStr: string }) {
+  const [lmpDate, setLmpDate] = useState(() => {
+    const d = getTodayDate();
+    d.setDate(d.getDate() - 84); // Default 12 weeks ago
+    return toDateInputValue(d);
+  });
+  const [cycleLen, setCycleLen] = useState(28);
+
+  const res = useMemo(
+    () => calcPregnancyEDD(lmpDate, cycleLen, todayStr),
+    [lmpDate, cycleLen, todayStr]
+  );
+
+  return (
+    <div className="space-y-4">
+      <DateSelectorBar
+        idPrefix="edd-lmp"
+        lang={lang}
+        label={t(lang, 'শেষ মাসিকের প্রথম দিন (LMP)', 'First day of last period (LMP)')}
+        value={lmpDate}
+        onChange={setLmpDate}
+        minYear={Number(todayStr.slice(0, 4)) - 2}
+        maxYear={Number(todayStr.slice(0, 4)) + 1}
+        variant="field"
+        showWeekday
+      />
+
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 border border-slate-200/80">
+        <label htmlFor="edd-cycle" className="text-sm font-medium text-slate-700">
+          {t(lang, 'সাধারণ চক্রের দৈর্ঘ্য (দিন)', 'Average cycle length (days)')}
+        </label>
+        <select
+          id="edd-cycle"
+          value={cycleLen}
+          onChange={(e) => setCycleLen(Number(e.target.value))}
+          className="min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-slate-900 font-semibold tabular-nums"
+        >
+          {Array.from({ length: 15 }, (_, i) => i + 21).map((c) => (
+            <option key={c} value={c}>
+              {toLocalDigits(c, lang)} {t(lang, 'দিন', 'd')}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {!res || res.isBeforeLMP ? (
+        <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-4 text-sm text-amber-900 text-center">
+          {t(
+            lang,
+            'অনুগ্রহ করে আজকের বা আগের একটি তারিখ নির্বাচন করুন।',
+            'Please choose today or an earlier date.'
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-5 text-center">
+            <div className="text-xs font-medium text-slate-500">
+              {t(lang, 'সম্ভাব্য জন্মতারিখ (EDD)', 'Estimated Due Date (EDD)')}
+            </div>
+            <div className="text-2xl font-bold text-navy-900 mt-1 tabular-nums">
+              {formatDisplayDate(res.edd, lang)}
+            </div>
+            <div className="text-xs font-medium text-slate-600 mt-1">
+              {getWeekdayName(res.edd.getDay(), lang)} ·{' '}
+              {res.isPastDue
+                ? t(
+                    lang,
+                    `${toLocalDigits(res.remainingDays, 'bn')} দিন পেরিয়েছে`,
+                    `${res.remainingDays} days past due`
+                  )
+                : t(
+                    lang,
+                    `${toLocalDigits(res.remainingDays, 'bn')} দিন বাকি`,
+                    `${res.remainingDays} days remaining`
+                  )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200/80">
+              <div className="text-xs text-slate-500">{t(lang, 'বর্তমান সময়কাল', 'Current Progress')}</div>
+              <div className="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">
+                {t(
+                  lang,
+                  `${toLocalDigits(res.weeks, 'bn')} সপ্তাহ ${toLocalDigits(res.days, 'bn')} দিন`,
+                  `${res.weeks}w ${res.days}d`
+                )}
+              </div>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200/80">
+              <div className="text-xs text-slate-500">{t(lang, 'ট্রাইমেস্টার', 'Trimester')}</div>
+              <div className="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">
+                {res.trimester === 1
+                  ? t(lang, '১ম ট্রাইমেস্টার', '1st Trimester')
+                  : res.trimester === 2
+                  ? t(lang, '২য় ট্রাইমেস্টার', '2nd Trimester')
+                  : t(lang, '৩য় ট্রাইমেস্টার', '3rd Trimester')}
+              </div>
+            </div>
+          </div>
+
+          {/* Progress bar */}
+          <div>
+            <div className="flex justify-between text-xs text-slate-500 mb-1 tabular-nums">
+              <span>{t(lang, 'অগ্রগতি', 'Progress')}</span>
+              <span>{toLocalDigits(res.progressPercent, lang)}%</span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full bg-navy-800 rounded-full transition-all duration-300"
+                style={{ width: `${res.progressPercent}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Milestones */}
+          <ul className="space-y-2 pt-1">
+            {res.milestones.map((m) => (
+              <li
+                key={m.week}
+                className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 border border-slate-100 text-xs sm:text-sm"
+              >
+                <span className="inline-flex items-center gap-2 text-slate-800">
+                  {m.reached ? (
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={2.5} />
+                  ) : (
+                    <span className="w-2 h-2 rounded-full bg-navy-800 shrink-0 ml-1 mr-1" />
+                  )}
+                  {lang === 'bn' ? m.labelBn : m.labelEn}
+                </span>
+                <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
+                  {formatCompactBirthday(m.date, lang)}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <p className="text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200 rounded-xl p-3 leading-relaxed">
+            {t(
+              lang,
+              'সতর্কবার্তা: এটি কেবল সাধারণ গাণিতিক আনুমানিক হিসাব। সঠিক তারিখ ও পরামর্শের জন্য অবশ্যই স্ত্রীরোগ বিশেষজ্ঞ ও আল্ট্রাসনোগ্রাম রিপোর্ট অনুসরণ করুন।',
+              'Disclaimer: This is an approximate mathematical estimate only. Always consult a qualified doctor and ultrasound reports for medical care.'
+            )}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. World Time Comparison (BD & Expat Destinations)                         */
+/* -------------------------------------------------------------------------- */
+function WorldTimePanel({ lang }: { lang: Lang }) {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const dhakaOffset = getTimeZoneOffsetMinutes(now, 'Asia/Dhaka');
+
+  const formatDiff = (tz: string) => {
+    const diffMin = getTimeZoneOffsetMinutes(now, tz) - dhakaOffset;
+    if (diffMin === 0) return t(lang, 'বাংলাদেশ সময়', 'Home time');
+    const sign = diffMin > 0 ? '+' : '-';
+    const abs = Math.abs(diffMin);
+    const hrs = Math.floor(abs / 60);
+    const mins = abs % 60;
+    const hStr =
+      mins > 0
+        ? `${hrs}:${String(mins).padStart(2, '0')}`
+        : `${hrs}`;
+    return t(
+      lang,
+      `ঢাকা থেকে ${sign}${toLocalDigits(hStr, 'bn')} ঘণ্টা`,
+      `${sign}${hStr}h vs Dhaka`
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs sm:text-sm text-slate-600">
+        {t(
+          lang,
+          'বাংলাদেশের সাথে প্রবাসীদের জনপ্রিয় দেশগুলোর বর্তমান সময়ের লাইভ তুলনা:',
+          'Live local time comparison between Bangladesh and major destinations:'
+        )}
+      </p>
+      <ul className="space-y-2.5">
+        {WORLD_TIME_CITIES.map((city) => {
+          const timeStr = now.toLocaleTimeString('en-US', {
+            timeZone: city.timeZone,
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true,
+          });
+          const dateStr = now.toLocaleDateString('en-US', {
+            timeZone: city.timeZone,
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+          });
+          const hour24 = Number(
+            now.toLocaleTimeString('en-GB', {
+              timeZone: city.timeZone,
+              hour: '2-digit',
+              hour12: false,
+            })
+          );
+          const isDay = hour24 >= 6 && hour24 < 18;
+
+          return (
+            <li
+              key={city.id}
+              className={`rounded-xl px-4 py-3 border flex items-center justify-between gap-3 ${
+                city.isHome
+                  ? 'bg-sky-50/70 dark:bg-sky-900/25 border-sky-200 dark:border-sky-700/40'
+                  : 'bg-slate-50 border-slate-200/80'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                  {isDay ? (
+                    <Sun className="w-4 h-4 text-amber-500 shrink-0" />
+                  ) : (
+                    <Moon className="w-4 h-4 text-indigo-400 shrink-0" />
+                  )}
+                  <span className="truncate">{lang === 'bn' ? city.nameBn : city.nameEn}</span>
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5 pl-5.5">
+                  {dateStr} · {formatDiff(city.timeZone)}
+                </div>
+              </div>
+              <div className="text-sm sm:text-base font-bold text-navy-900 tabular-nums whitespace-nowrap">
+                {toLocalDigits(timeStr, lang)}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. FAQ Panel                                                               */
+/* -------------------------------------------------------------------------- */
+function FaqPanel({ lang }: { lang: Lang }) {
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
+
+  return (
+    <div className="space-y-2.5">
+      {FAQ_ITEMS.map((item, idx) => {
+        const isOpen = openIdx === idx;
+        return (
+          <div
+            key={idx}
+            className="rounded-xl border border-slate-200/80 bg-slate-50 overflow-hidden"
+          >
+            <button
+              type="button"
+              onClick={() => setOpenIdx(isOpen ? null : idx)}
+              className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer"
+            >
+              <span className="text-sm font-semibold text-slate-900">
+                {lang === 'bn' ? item.qBn : item.qEn}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                  isOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {isOpen && (
+              <div className="px-4 pb-3.5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-200/60 pt-2.5">
+                {lang === 'bn' ? item.aBn : item.aEn}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
