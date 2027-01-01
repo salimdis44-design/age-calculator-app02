@@ -14,6 +14,7 @@ import { SavedBirthdaysView } from './components/SavedBirthdaysView';
 import { SideDrawer } from './components/SideDrawer';
 import { SplashScreen } from './components/SplashScreen';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
+import { ExitConfirmModal } from './components/ExitConfirmModal';
 import {
   CalcMode,
   DrawerToolId,
@@ -145,6 +146,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [hasNativeBanner, setHasNativeBanner] = useState(false);
 
   useEffect(() => {
@@ -282,6 +284,7 @@ export default function App() {
   // Latest navigation state ref for hardware/gesture Back button handling
   const backStateRef = useRef({
     showSplash,
+    showExitConfirm,
     showPrivacy,
     drawerOpen,
     greetingOpen: greetingCardState.open,
@@ -292,6 +295,7 @@ export default function App() {
   });
   backStateRef.current = {
     showSplash,
+    showExitConfirm,
     showPrivacy,
     drawerOpen,
     greetingOpen: greetingCardState.open,
@@ -300,10 +304,36 @@ export default function App() {
     calcMode,
     lang,
   };
-  const lastBackPressRef = useRef(0);
+
+  const handleConfirmExit = useCallback(() => {
+    setShowExitConfirm(false);
+    const cap = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: { App?: { exitApp?: () => Promise<void> | void } };
+        };
+      }
+    ).Capacitor;
+    if (cap?.isNativePlatform?.() && cap.Plugins?.App?.exitApp) {
+      void cap.Plugins.App.exitApp();
+    } else {
+      showToast(
+        t(
+          lang,
+          'Android অ্যাপে এখান থেকে অ্যাপটি নিরাপদে বন্ধ হবে।',
+          'In the Android app, this safely closes the app.'
+        )
+      );
+    }
+  }, [lang, showToast]);
 
   const handleBackNavigation = useCallback((): boolean => {
     const s = backStateRef.current;
+    if (s.showExitConfirm) {
+      setShowExitConfirm(false);
+      return true;
+    }
     if (s.showPrivacy) {
       setShowPrivacy(false);
       return true;
@@ -338,21 +368,10 @@ export default function App() {
     if (s.showSplash) {
       return false;
     }
-    // Root Home screen: double-back within 2s to exit app
-    const now = Date.now();
-    if (now - lastBackPressRef.current < 2000) {
-      return false;
-    }
-    lastBackPressRef.current = now;
-    showToast(
-      t(
-        s.lang,
-        'অ্যাপ বন্ধ করতে আবার ব্যাক চাপুন',
-        'Press back again to exit'
-      )
-    );
+    // Root Home screen: show friendly Exit Confirmation dialog
+    setShowExitConfirm(true);
     return true;
-  }, [showToast]);
+  }, []);
 
   // Native Android hardware/gesture Back + App Open foreground resume via @capacitor/app
   useEffect(() => {
@@ -451,6 +470,7 @@ export default function App() {
 
   // Seed one history entry on web/PWA whenever navigating away from root Home
   const isAtRootView =
+    !showExitConfirm &&
     !showPrivacy &&
     !drawerOpen &&
     !greetingCardState.open &&
@@ -473,9 +493,9 @@ export default function App() {
     }
   }, [isAtRootView]);
 
-  // Hide floating native AdMob banner only while the slide-in drawer or short privacy dialog covers the screen.
+  // Hide floating native AdMob banner only while the slide-in drawer, privacy dialog, or exit dialog covers the screen.
   // Full-screen drawer tools and the Wish Card Studio sit cleanly ABOVE the live banner so ads stay active!
-  const anyOverlayOpen = drawerOpen || showPrivacy;
+  const anyOverlayOpen = drawerOpen || showPrivacy || showExitConfirm;
   useEffect(() => {
     if (!anyOverlayOpen) return;
     return pauseNativeBanner();
@@ -1016,6 +1036,15 @@ export default function App() {
       {/* Privacy Policy Modal */}
       {showPrivacy && (
         <PrivacyPolicyModal lang={lang} onClose={() => setShowPrivacy(false)} />
+      )}
+
+      {/* Friendly Exit Confirmation Dialog */}
+      {showExitConfirm && (
+        <ExitConfirmModal
+          lang={lang}
+          onCancel={() => setShowExitConfirm(false)}
+          onConfirmExit={handleConfirmExit}
+        />
       )}
 
       {/* Side Navigation Drawer */}
