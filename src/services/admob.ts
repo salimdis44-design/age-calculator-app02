@@ -135,6 +135,7 @@ export interface AdLoadingState {
 
 let initialized = false;
 let bannerVisible = false;
+let bannerPauseCount = 0;
 let actionCount = 0;
 let lastInterstitialAt = 0;
 let lastAppOpenAt = 0;
@@ -259,6 +260,9 @@ export async function initAdMob(): Promise<boolean> {
         isTesting: IS_TESTING,
       });
       bannerVisible = true;
+      if (bannerPauseCount > 0 && typeof admob.hideBanner === 'function') {
+        void admob.hideBanner();
+      }
     } catch {
       try {
         await admob.showBanner({
@@ -269,6 +273,9 @@ export async function initAdMob(): Promise<boolean> {
           isTesting: IS_TESTING,
         });
         bannerVisible = true;
+        if (bannerPauseCount > 0 && typeof admob.hideBanner === 'function') {
+          void admob.hideBanner();
+        }
       } catch {
         bannerVisible = false;
       }
@@ -436,4 +443,38 @@ export async function hideNativeAdPlacement(placementId: string): Promise<void> 
   } catch {
     // Ignore hide failure
   }
+}
+
+/**
+ * Ref-counted helper that temporarily hides the floating bottom AdMob banner
+ * while modals, drawers, or bottom sheets are open — preventing overlap on
+ * interactive buttons (also required by Google AdMob accidental-click policy).
+ */
+export function pauseNativeBanner(): () => void {
+  bannerPauseCount += 1;
+  const admob = getPlugin();
+  if (admob && initialized && bannerVisible && typeof admob.hideBanner === 'function') {
+    try {
+      void admob.hideBanner();
+    } catch {
+      // Ignore hide failure
+    }
+  }
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    bannerPauseCount = Math.max(0, bannerPauseCount - 1);
+    if (bannerPauseCount === 0) {
+      const p = getPlugin();
+      if (p && initialized && bannerVisible && typeof p.resumeBanner === 'function') {
+        try {
+          void p.resumeBanner();
+        } catch {
+          // Ignore resume failure
+        }
+      }
+    }
+  };
 }

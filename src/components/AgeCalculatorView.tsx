@@ -67,7 +67,10 @@ import { AgeDifferenceView } from './AgeDifferenceView';
 import { DateMathView } from './DateMathView';
 import { WorkAndRetirementView } from './WorkAndRetirementView';
 import { DateSelectorBar } from './DateSelectorBar';
-import { recordActionAndMaybeShowInterstitial } from '../services/admob';
+import {
+  pauseNativeBanner,
+  recordActionAndMaybeShowInterstitial,
+} from '../services/admob';
 import { NativeAdSlot } from './NativeAdSlot';
 import { PremiumGate } from './PremiumGate';
 
@@ -146,6 +149,12 @@ export function AgeCalculatorView({
   onNotify,
 }: AgeCalculatorViewProps) {
   const [showSavePrompt, setShowSavePrompt] = useState(false);
+
+  useEffect(() => {
+    if (!showSavePrompt) return;
+    return pauseNativeBanner();
+  }, [showSavePrompt]);
+
   const [saveNameDraft, setSaveNameDraft] = useState('');
   const [copied, setCopied] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());

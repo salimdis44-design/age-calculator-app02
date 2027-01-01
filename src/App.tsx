@@ -34,6 +34,7 @@ import { t, toLocalDigits } from './utils/i18n';
 import {
   initAdMob,
   maybeShowAppOpenAd,
+  pauseNativeBanner,
   recordActionAndMaybeShowInterstitial,
 } from './services/admob';
 import { syncNativeReminder } from './services/notifications';
@@ -281,6 +282,14 @@ export default function App() {
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [showSplash]);
+
+  // Hide floating native AdMob banner while any drawer/modal overlay is open so it never blocks buttons
+  const anyOverlayOpen =
+    drawerOpen || Boolean(activeTool) || showPrivacy || greetingCardState.open;
+  useEffect(() => {
+    if (!anyOverlayOpen) return;
+    return pauseNativeBanner();
+  }, [anyOverlayOpen]);
 
   const handleAddHistory = useCallback(
     (entryDob: string, entryAsOf: string, label?: string) => {

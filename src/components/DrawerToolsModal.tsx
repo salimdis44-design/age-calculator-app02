@@ -268,11 +268,11 @@ export function DrawerToolsModal({
       role="dialog"
       aria-modal="true"
       aria-label={lang === 'bn' ? meta.titleBn : meta.titleEn}
-      className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-panel"
+        className="bg-white rounded-2xl w-full max-w-xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-panel"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

@@ -80,7 +80,7 @@ export function PremiumGate({
   return (
     <div
       className={`relative overflow-hidden rounded-2xl border border-amber-300/60 dark:border-amber-600/40 bg-white dark:bg-[#112233] shadow-sm text-center ${
-        compact ? 'px-5 py-7' : 'px-6 py-10 sm:py-12'
+        compact ? 'px-5 py-6' : 'px-6 py-9 sm:py-11'
       }`}
     >
       {/* Subtle champagne-gold ambient highlight */}

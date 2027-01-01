@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   CalendarClock,
@@ -31,6 +31,7 @@ import {
   isNativeReminderSupported,
 } from '../services/notifications';
 import { NativeAdSlot } from './NativeAdSlot';
+import { pauseNativeBanner } from '../services/admob';
 import {
   calculateAge,
   getEventCountdown,
@@ -108,6 +109,11 @@ export function SavedBirthdaysView({
   const [filterBy, setFilterBy] = useState<FilterKey>('all');
   const [dismissBackupTip, setDismissBackupTip] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    return pauseNativeBanner();
+  }, [modalOpen]);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
