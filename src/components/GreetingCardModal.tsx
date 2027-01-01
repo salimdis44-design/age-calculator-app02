@@ -1,11 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { Copy, Download, Lock, PlayCircle, QrCode, Share2, Sparkles, X } from 'lucide-react';
+import {
+  Camera,
+  Copy,
+  Crown,
+  Download,
+  Lock,
+  PlayCircle,
+  QrCode,
+  Share2,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { Lang } from '../types';
 import { WISH_CATEGORIES, WishCategory, getWishesForCategory } from '../data/wishes';
 import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
-import { formatDisplayDate, formatNumber, t, toLocalDigits } from '../utils/i18n';
+import { t } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
+import {
+  CARD_OCCASIONS,
+  CARD_THEMES,
+  CardOccasionId,
+  WishCardTemplateId,
+  renderWishCard,
+} from '../utils/wishCardRenderer';
 import {
   isNativeAdMobAvailable,
   recordActionAndMaybeShowInterstitial,
@@ -20,123 +39,6 @@ interface GreetingCardModalProps {
   onNotify: (msg: string) => void;
 }
 
-interface CardTheme {
-  id: string;
-  labelBn: string;
-  labelEn: string;
-  bgStart: string;
-  bgEnd: string;
-  cardBg: string;
-  accent: string;
-  titleColor: string;
-  textColor: string;
-  mutedColor: string;
-  premium?: boolean;
-}
-
-const CARD_THEMES: CardTheme[] = [
-  {
-    id: 'navy',
-    labelBn: 'ডিপ নেভি',
-    labelEn: 'Navy Classic',
-    bgStart: '#0A3154',
-    bgEnd: '#145085',
-    cardBg: 'rgba(255,255,255,0.08)',
-    accent: '#7DD3FC',
-    titleColor: '#FFFFFF',
-    textColor: '#F1F5F9',
-    mutedColor: '#BAE6FD',
-  },
-  {
-    id: 'emerald',
-    labelBn: 'এমেরাল্ড',
-    labelEn: 'Emerald',
-    bgStart: '#064E3B',
-    bgEnd: '#0F766E',
-    cardBg: 'rgba(255,255,255,0.09)',
-    accent: '#6EE7B7',
-    titleColor: '#FFFFFF',
-    textColor: '#ECFDF5',
-    mutedColor: '#A7F3D0',
-  },
-  {
-    id: 'rose',
-    labelBn: 'রোজ গোল্ড',
-    labelEn: 'Warm Rose',
-    bgStart: '#881337',
-    bgEnd: '#BE185D',
-    cardBg: 'rgba(255,255,255,0.1)',
-    accent: '#FBCFE8',
-    titleColor: '#FFFFFF',
-    textColor: '#FFF1F2',
-    mutedColor: '#FCE7F3',
-  },
-  {
-    id: 'amber',
-    labelBn: 'গোল্ডেন',
-    labelEn: 'Golden',
-    bgStart: '#78350F',
-    bgEnd: '#B45309',
-    cardBg: 'rgba(255,255,255,0.1)',
-    accent: '#FDE68A',
-    titleColor: '#FFFFFF',
-    textColor: '#FFFBEB',
-    mutedColor: '#FEF3C7',
-  },
-  {
-    id: 'royal',
-    labelBn: 'রয়াল গোল্ড',
-    labelEn: 'Royal Gold',
-    bgStart: '#1E1B4B',
-    bgEnd: '#312E81',
-    cardBg: 'rgba(250,204,21,0.1)',
-    accent: '#FACC15',
-    titleColor: '#FEF08A',
-    textColor: '#F8FAFC',
-    mutedColor: '#E0E7FF',
-    premium: true,
-  },
-  {
-    id: 'aurora',
-    labelBn: 'অরোরা',
-    labelEn: 'Midnight Aurora',
-    bgStart: '#0F172A',
-    bgEnd: '#134E4A',
-    cardBg: 'rgba(94,234,212,0.09)',
-    accent: '#5EEAD4',
-    titleColor: '#FFFFFF',
-    textColor: '#ECFEFF',
-    mutedColor: '#99F6E4',
-    premium: true,
-  },
-];
-
-function wrapLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = '';
-
-  for (const word of words) {
-    const next = current ? `${current} ${word}` : word;
-    if (ctx.measureText(next).width <= maxWidth) {
-      current = next;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length >= maxLines - 1) break;
-    }
-  }
-  if (current && lines.length < maxLines) {
-    lines.push(current);
-  }
-  return lines;
-}
-
 export function GreetingCardModal({
   lang,
   initialName = '',
@@ -145,9 +47,11 @@ export function GreetingCardModal({
   onNotify,
 }: GreetingCardModalProps) {
   const [cardFormat, setCardFormat] = useState<'classic' | 'story'>('classic');
-  const [themeId, setThemeId] = useState<string>('navy');
+  const [themeId, setThemeId] = useState<WishCardTemplateId>('celebration');
+  const [occasion, setOccasion] = useState<CardOccasionId>('birthday');
   const [category, setCategory] = useState<WishCategory>('friend');
   const [recipientName, setRecipientName] = useState(initialName);
+  const [senderName, setSenderName] = useState('');
   const wishes = useMemo(() => getWishesForCategory(category, lang), [category, lang]);
   const [message, setMessage] = useState(() => getWishesForCategory('friend', lang)[0] || '');
   const [showMeta, setShowMeta] = useState(true);
@@ -155,7 +59,11 @@ export function GreetingCardModal({
   const [premiumUnlocked, setPremiumUnlocked] = useState(false);
   const [loadingReward, setLoadingReward] = useState(false);
   const [hideBrandFooter, setHideBrandFooter] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoImg, setPhotoImg] = useState<HTMLImageElement | null>(null);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const nativeAdsOn = isNativeAdMobAvailable();
 
   const todayStr = toDateInputValue(getTodayDate());
@@ -164,12 +72,33 @@ export function GreetingCardModal({
     [initialDob, todayStr]
   );
 
-  const theme = CARD_THEMES.find((th) => th.id === themeId) || CARD_THEMES[0];
-
   const handleSelectCategory = (nextCat: WishCategory) => {
     setCategory(nextCat);
     const list = getWishesForCategory(nextCat, lang);
     if (list[0]) setMessage(list[0]);
+  };
+
+  const handlePickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : null;
+      if (!dataUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        setPhotoUrl(dataUrl);
+        setPhotoImg(img);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemovePhoto = () => {
+    setPhotoUrl(null);
+    setPhotoImg(null);
   };
 
   useEffect(() => {
@@ -177,195 +106,74 @@ export function GreetingCardModal({
     const draw = async () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const isStory = cardFormat === 'story';
-      const width = isStory ? 1080 : 960;
-      const height = isStory ? 1920 : 620;
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
 
-      const grad = ctx.createLinearGradient(0, 0, width, height);
-      grad.addColorStop(0, theme.bgStart);
-      grad.addColorStop(1, theme.bgEnd);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Decorative rings
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = isStory ? 3 : 2;
-      ctx.beginPath();
-      ctx.arc(width - 90, isStory ? 180 : 95, isStory ? 260 : 130, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(100, height - (isStory ? 220 : 80), isStory ? 220 : 110, 0, Math.PI * 2);
-      ctx.stroke();
-
-      const fontStack = '"Hind Siliguri", "Outfit", system-ui, sans-serif';
-      const cleanName = recipientName.trim() || (lang === 'bn' ? 'প্রিয়জন' : 'Dear Friend');
-
-      if (!isStory) {
-        ctx.fillStyle = theme.cardBg;
-        ctx.beginPath();
-        ctx.roundRect(52, 52, width - 104, height - 104, 28);
-        ctx.fill();
-
-        ctx.fillStyle = theme.accent;
-        ctx.fillRect(width / 2 - 48, 96, 96, 4);
-
-        ctx.textAlign = 'center';
-        ctx.fillStyle = theme.mutedColor;
-        ctx.font = `600 24px ${fontStack}`;
-        ctx.fillText(lang === 'bn' ? 'শুভ জন্মদিন!' : 'Happy Birthday!', width / 2, 146);
-
-        ctx.fillStyle = theme.titleColor;
-        ctx.font = `700 58px ${fontStack}`;
-        ctx.fillText(cleanName, width / 2, 222);
-
-        ctx.fillStyle = theme.textColor;
-        ctx.font = `500 28px ${fontStack}`;
-        const lines = wrapLines(ctx, message, width - 220, 4);
-        lines.forEach((line, idx) => {
-          ctx.fillText(line, width / 2, 296 + idx * 42);
-        });
-
-        if (showMeta && ageInfo?.isValid) {
-          ctx.fillStyle = 'rgba(255,255,255,0.2)';
-          ctx.fillRect(140, 468, width - 280, 1);
-          ctx.fillStyle = theme.mutedColor;
-          ctx.font = `500 21px ${fontStack}`;
-          const ageLabel =
-            lang === 'bn'
-              ? `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'bn')}তম জন্মদিন · ${formatDisplayDate(ageInfo.dob, 'bn')}`
-              : `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'en')}th Birthday · ${formatDisplayDate(ageInfo.dob, 'en')}`;
-          ctx.fillText(ageLabel, width / 2, 506);
-        }
-
-        if (!hideBrandFooter) {
-          ctx.fillStyle = 'rgba(255,255,255,0.6)';
-          ctx.font = `500 18px ${fontStack}`;
-          ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 544);
-        }
-        return;
-      }
-
-      // 9:16 Story & Status Milestone Poster layout
-      ctx.fillStyle = theme.cardBg;
-      ctx.beginPath();
-      ctx.roundRect(72, 110, width - 144, height - 220, 48);
-      ctx.fill();
-
-      ctx.fillStyle = theme.accent;
-      ctx.fillRect(width / 2 - 80, 220, 160, 6);
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = theme.mutedColor;
-      ctx.font = `600 36px ${fontStack}`;
-      ctx.fillText(
-        lang === 'bn' ? 'শুভ জন্মদিন ও মাইলস্টোন' : 'BIRTHDAY MILESTONE',
-        width / 2,
-        310
-      );
-
-      ctx.fillStyle = theme.titleColor;
-      ctx.font = `700 92px ${fontStack}`;
-      ctx.fillText(cleanName, width / 2, 460);
-
-      if (showMeta && ageInfo?.isValid) {
-        const statsY = 585;
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.beginPath();
-        ctx.roundRect(130, statsY, width - 260, 260, 32);
-        ctx.fill();
-
-        const cols = [
-          {
-            label: lang === 'bn' ? 'বয়স' : 'Years',
-            val: toLocalDigits(ageInfo.ymd.years, lang),
-          },
-          {
-            label: lang === 'bn' ? 'মোট দিন' : 'Total Days',
-            val: formatNumber(ageInfo.totalDays, lang),
-          },
-          {
-            label: lang === 'bn' ? 'আগামী' : 'Next Bday',
-            val: `${toLocalDigits(ageInfo.nextBirthday.daysRemaining, lang)}${lang === 'bn' ? ' দি' : 'd'}`,
-          },
-        ];
-
-        cols.forEach((col, i) => {
-          const cx = 130 + ((width - 260) / 3) * (i + 0.5);
-          ctx.fillStyle = theme.titleColor;
-          ctx.font = `700 62px ${fontStack}`;
-          ctx.fillText(col.val, cx, statsY + 130);
-          ctx.fillStyle = theme.mutedColor;
-          ctx.font = `500 28px ${fontStack}`;
-          ctx.fillText(col.label, cx, statsY + 195);
-        });
-
-        ctx.fillStyle = theme.mutedColor;
-        ctx.font = `500 30px ${fontStack}`;
-        ctx.fillText(formatDisplayDate(ageInfo.dob, lang), width / 2, 920);
-      }
-
-      // Wrapped message
-      ctx.fillStyle = theme.textColor;
-      ctx.font = `500 40px ${fontStack}`;
-      const lines = wrapLines(ctx, message, width - 260, 5);
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, width / 2, 1050 + idx * 60);
-      });
-
-      // Scannable QR Code
-      if (showQr) {
-        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://age-calculator.app';
-        const qrPayload = `${origin}/?name=${encodeURIComponent(cleanName)}${initialDob ? `&dob=${encodeURIComponent(initialDob)}` : ''}`;
+      let qrCanvas: HTMLCanvasElement | null = null;
+      if (cardFormat === 'story' && showQr) {
+        const cleanName = recipientName.trim() || (lang === 'bn' ? 'প্রিয়জন' : 'Dear Friend');
+        const origin =
+          typeof window !== 'undefined' ? window.location.origin : 'https://age-calculator.app';
+        const qrPayload = `${origin}/?name=${encodeURIComponent(cleanName)}${
+          initialDob ? `&dob=${encodeURIComponent(initialDob)}` : ''
+        }`;
         try {
-          const qrCanvas = document.createElement('canvas');
-          await QRCode.toCanvas(qrCanvas, qrPayload, {
+          const qc = document.createElement('canvas');
+          await QRCode.toCanvas(qc, qrPayload, {
             width: 240,
             margin: 2,
             color: { dark: '#0a3154', light: '#ffffff' },
           });
           if (cancelled) return;
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath();
-          ctx.roundRect(width / 2 - 134, 1410, 268, 268, 24);
-          ctx.fill();
-          ctx.drawImage(qrCanvas, width / 2 - 120, 1424, 240, 240);
-
-          ctx.fillStyle = theme.mutedColor;
-          ctx.font = `500 26px ${fontStack}`;
-          ctx.fillText(
-            lang === 'bn' ? 'স্ক্যান করে বয়স ও মাইলস্টোন দেখুন' : 'Scan to view age & milestones',
-            width / 2,
-            1730
-          );
+          qrCanvas = qc;
         } catch {
-          // Skip QR cleanly if unavailable
+          qrCanvas = null;
         }
       }
 
-      if (!hideBrandFooter) {
-        ctx.fillStyle = 'rgba(255,255,255,0.65)';
-        ctx.font = `500 24px ${fontStack}`;
-        ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 1785);
-      }
+      if (cancelled) return;
+      renderWishCard({
+        canvas,
+        themeId,
+        cardFormat,
+        occasion,
+        lang,
+        recipientName,
+        senderName,
+        message,
+        showMeta,
+        ageInfo,
+        hideBrandFooter,
+        photoImg,
+        qrCanvas,
+      });
     };
 
     void draw();
     return () => {
       cancelled = true;
     };
-  }, [cardFormat, theme, recipientName, message, showMeta, showQr, ageInfo, initialDob, lang, hideBrandFooter]);
+  }, [
+    themeId,
+    cardFormat,
+    occasion,
+    lang,
+    recipientName,
+    senderName,
+    message,
+    showMeta,
+    showQr,
+    ageInfo,
+    initialDob,
+    hideBrandFooter,
+    photoImg,
+  ]);
 
   const handleUnlockPremium = async () => {
     if (!nativeAdsOn) {
       onNotify(
         t(
           lang,
-          'Android অ্যাপে ছোট ভিডিও অ্যাড দেখে প্রিমিয়াম থিম ও ক্লিন PNG আনলক করা যাবে।',
-          'Watch a Rewarded Video Ad inside the Android app to unlock premium themes & clean PNG.'
+          'Android অ্যাপে ছোট ভিডিও অ্যাড দেখে প্রিমিয়াম ডিজাইন ও ক্লিন PNG আনলক করা যাবে।',
+          'Watch a Rewarded Video Ad inside the Android app to unlock premium templates & clean PNG.'
         )
       );
       return;
@@ -379,8 +187,8 @@ export function GreetingCardModal({
       onNotify(
         t(
           lang,
-          'প্রিমিয়াম থিম ও ক্লিন এক্সপোর্ট আনলক হয়েছে!',
-          'Premium themes & clean export unlocked!'
+          'প্রিমিয়াম কার্ড ডিজাইন ও ক্লিন এক্সপোর্ট আনলক হয়েছে!',
+          'Premium card templates & clean export unlocked!'
         )
       );
     } else {
@@ -395,7 +203,8 @@ export function GreetingCardModal({
   };
 
   const exportCard = async (preferShare: boolean) => {
-    if (cardFormat === 'story' && !premiumUnlocked) {
+    const selectedTheme = CARD_THEMES.find((th) => th.id === themeId);
+    if ((cardFormat === 'story' || selectedTheme?.premium) && !premiumUnlocked) {
       await handleUnlockPremium();
       return;
     }
@@ -411,8 +220,8 @@ export function GreetingCardModal({
 
     const fileName =
       cardFormat === 'story'
-        ? 'milestone-story-poster-9x16.png'
-        : 'birthday-greeting-card.png';
+        ? `wish-story-${themeId}.png`
+        : `wish-card-${themeId}.png`;
     if (preferShare) {
       try {
         const file = new File([blob], fileName, { type: 'image/png' });
@@ -448,10 +257,9 @@ export function GreetingCardModal({
   };
 
   const handleCopyWish = async () => {
-    const full = recipientName.trim()
-      ? `${recipientName.trim()} — ${message}`
-      : message;
-    const ok = await copyToClipboard(full);
+    const header = recipientName.trim() ? `${recipientName.trim()} — ` : '';
+    const footer = senderName.trim() ? `\n— ${senderName.trim()}` : '';
+    const ok = await copyToClipboard(`${header}${message}${footer}`);
     if (ok) onNotify(t(lang, 'শুভেচ্ছা বার্তা কপি হয়েছে', 'Wish copied'));
   };
 
@@ -461,30 +269,30 @@ export function GreetingCardModal({
       aria-modal="true"
       aria-label={t(lang, 'শুভেচ্ছা কার্ড মেকার', 'Greeting Card Maker')}
       onClick={onClose}
-      className="fixed inset-0 z-[110] bg-slate-900/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[110] bg-slate-900/65 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
+        className="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden"
       >
-        <div className="bg-navy-800 text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-sky-200" />
-            <h2 className="text-base sm:text-lg font-bold">
-              {t(lang, 'জন্মদিনের কার্ড ও শুভেচ্ছা স্টুডিও', 'Greeting Card & Wishes')}
+        <div className="bg-navy-800 text-white px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
+            <h2 className="text-base sm:text-lg font-bold truncate">
+              {t(lang, 'ডিজাইনার শুভেচ্ছা কার্ড স্টুডিও', 'Designer Wish Card Studio')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t(lang, 'বন্ধ করুন', 'Close')}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="overflow-y-auto p-5 space-y-5">
+        <div className="overflow-y-auto p-4 sm:p-5 space-y-5 flex-1">
           {/* Format Switcher: Classic Card vs 9:16 Story Poster + QR */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
             <button
@@ -514,19 +322,21 @@ export function GreetingCardModal({
 
           {/* Live Canvas Preview */}
           <div
-            className={`rounded-2xl overflow-hidden shadow-md border border-slate-200 mx-auto ${
-              cardFormat === 'story' ? 'max-w-[280px]' : 'w-full'
+            className={`rounded-2xl overflow-hidden shadow-lg border border-slate-200 mx-auto ${
+              cardFormat === 'story' ? 'max-w-[270px]' : 'w-full'
             }`}
           >
             <canvas ref={canvasRef} className="w-full h-auto block" />
           </div>
 
-          {/* Theme selector */}
+          {/* Visual Thumbnail Template Picker (8 truly distinct designs) */}
           <div>
-            <div className="text-xs font-semibold text-slate-600 mb-2">
-              {t(lang, 'কার্ডের থিম', 'Card theme')}
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <span className="text-xs font-semibold text-slate-700">
+                {t(lang, 'ডিজাইন টেমপ্লেট বেছে নিন (৮টি আলাদা লুক)', 'Choose a card design (8 unique styles)')}
+              </span>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {CARD_THEMES.map((th) => {
                 const active = th.id === themeId;
                 const locked = Boolean(th.premium) && !premiumUnlocked;
@@ -541,23 +351,39 @@ export function GreetingCardModal({
                         setThemeId(th.id);
                       }
                     }}
-                    className={`min-h-[36px] inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                    className={`relative rounded-xl overflow-hidden border-2 p-2.5 min-h-[68px] flex flex-col justify-between text-left transition-all cursor-pointer ${
                       active
-                        ? 'border-navy-800 bg-navy-800 text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-navy-800 ring-2 ring-navy-800/25 scale-[1.01]'
+                        : 'border-slate-200 hover:border-slate-400'
                     }`}
+                    style={{ background: th.previewBg }}
                   >
+                    <div className="flex items-center justify-between gap-1 w-full">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ backgroundColor: th.previewAccent }}
+                      />
+                      {th.premium && (
+                        <span
+                          className={`inline-flex items-center gap-0.5 text-[10px] font-bold ${
+                            th.isLight ? 'text-amber-700' : 'text-amber-300'
+                          }`}
+                        >
+                          {locked ? <Lock className="w-3 h-3" /> : <Crown className="w-3 h-3" />}
+                        </span>
+                      )}
+                    </div>
                     <span
-                      className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/40"
-                      style={{ backgroundColor: th.bgStart }}
-                      aria-hidden="true"
-                    />
-                    {lang === 'bn' ? th.labelBn : th.labelEn}
-                    {locked && <Lock className="w-3 h-3 text-amber-600" />}
+                      className="text-[11px] font-bold leading-tight mt-2 truncate"
+                      style={{ color: th.previewText }}
+                    >
+                      {lang === 'bn' ? th.labelBn : th.labelEn}
+                    </span>
                   </button>
                 );
               })}
             </div>
+
             {!premiumUnlocked && (
               <button
                 type="button"
@@ -574,30 +400,127 @@ export function GreetingCardModal({
                   ? t(lang, 'ভিডিও লোড হচ্ছে...', 'Loading video...')
                   : t(
                       lang,
-                      'প্রিমিয়াম থিম ও ক্লিন PNG ব্যবহারে ভিডিও দেখুন (Rewarded Ad)',
-                      'Watch Rewarded Ad for Premium Themes & Clean PNG'
+                      'রাজকীয় আর্চ, রয়াল গোল্ড ও অরোরা থিম আনলক করতে ভিডিও দেখুন',
+                      'Watch Rewarded Ad to unlock Emerald Arch, Royal Deco & Aurora'
                     )}
               </button>
             )}
           </div>
 
-          {/* Recipient name */}
+          {/* Occasion Picker */}
           <div>
-            <label
-              htmlFor="card-recipient"
-              className="block text-xs font-semibold text-slate-600 mb-1.5"
-            >
-              {t(lang, 'যাঁকে পাঠাবেন তাঁর নাম', 'Recipient name')}
-            </label>
+            <div className="text-xs font-semibold text-slate-600 mb-2">
+              {t(lang, 'উপলক্ষ', 'Occasion')}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {CARD_OCCASIONS.map((o) => {
+                const active = o.id === occasion;
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => setOccasion(o.id)}
+                    className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-navy-800 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {lang === 'bn' ? o.labelBn : o.labelEn}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Recipient, Sender & Optional Portrait Photo */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="card-recipient"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
+              >
+                {t(lang, 'যাঁকে পাঠাবেন তাঁর নাম', 'Recipient name')}
+              </label>
+              <input
+                id="card-recipient"
+                type="text"
+                maxLength={40}
+                value={recipientName}
+                onChange={(e) => setRecipientName(e.target.value)}
+                placeholder={t(lang, 'যেমন: আম্মু, রাফি', 'e.g. Mom, Rafi')}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-navy-600/30"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="card-sender"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
+              >
+                {t(lang, 'পাঠাচ্ছেন (ঐচ্ছিক)', 'From / Sender (optional)')}
+              </label>
+              <input
+                id="card-sender"
+                type="text"
+                maxLength={36}
+                value={senderName}
+                onChange={(e) => setSenderName(e.target.value)}
+                placeholder={t(lang, 'যেমন: তোমার বন্ধু সাঈদ', 'e.g. With love, Sam')}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-navy-600/30"
+              />
+            </div>
+          </div>
+
+          {/* Optional Photo Upload */}
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-3">
             <input
-              id="card-recipient"
-              type="text"
-              maxLength={40}
-              value={recipientName}
-              onChange={(e) => setRecipientName(e.target.value)}
-              placeholder={t(lang, 'যেমন: আম্মু, রাফি', 'e.g. Mom, Rafi')}
-              className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePickPhoto}
+              className="hidden"
             />
+            {photoUrl ? (
+              <img
+                src={photoUrl}
+                alt=""
+                className="w-11 h-11 rounded-full object-cover border-2 border-navy-800 shrink-0"
+              />
+            ) : (
+              <div className="w-11 h-11 rounded-full bg-slate-200 flex items-center justify-center text-slate-500 shrink-0">
+                <Camera className="w-5 h-5" />
+              </div>
+            )}
+            <div className="flex-1 min-w-[140px]">
+              <div className="text-xs font-semibold text-slate-800">
+                {t(lang, 'কার্ডে প্রিয়জনের ছবি যুক্ত করুন', 'Add a photo on the card')}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {t(lang, 'ছবিটি শুধু আপনার ফোনেই প্রসেস হবে', 'Processed locally on your device only')}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className="min-h-[36px] px-3 rounded-lg bg-navy-800 hover:bg-navy-900 text-white text-xs font-semibold cursor-pointer"
+              >
+                {photoUrl
+                  ? t(lang, 'পরিবর্তন', 'Change')
+                  : t(lang, 'ছবি নিন', 'Add Photo')}
+              </button>
+              {photoUrl && (
+                <button
+                  type="button"
+                  onClick={handleRemovePhoto}
+                  aria-label={t(lang, 'ছবি মুছুন', 'Remove photo')}
+                  className="min-h-[36px] w-9 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Relationship categories */}
@@ -704,19 +627,19 @@ export function GreetingCardModal({
         </div>
 
         {/* Footer actions */}
-        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2 shrink-0">
+        <div className="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={handleCopyWish}
-            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 text-xs sm:text-sm font-medium hover:bg-slate-100 cursor-pointer"
+            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 text-xs sm:text-sm font-medium hover:bg-slate-100 cursor-pointer"
           >
             <Copy className="w-4 h-4" />
-            {t(lang, 'শুভেচ্ছা কপি', 'Copy Wish')}
+            {t(lang, 'কপি', 'Copy')}
           </button>
           <button
             type="button"
             onClick={() => void exportCard(false)}
-            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white border border-slate-300 text-navy-900 text-xs sm:text-sm font-semibold hover:bg-slate-100 cursor-pointer"
+            className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-navy-900 text-xs sm:text-sm font-semibold hover:bg-slate-100 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             {t(lang, 'ডাউনলোড', 'Download')}
@@ -724,7 +647,7 @@ export function GreetingCardModal({
           <button
             type="button"
             onClick={() => void exportCard(true)}
-            className="min-h-[42px] inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-navy-800 hover:bg-navy-900 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+            className="min-h-[42px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-lg bg-navy-800 hover:bg-navy-900 text-white text-xs sm:text-sm font-semibold cursor-pointer"
           >
             <Share2 className="w-4 h-4" />
             {t(lang, 'শেয়ার করুন', 'Share Card')}
