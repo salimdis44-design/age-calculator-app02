@@ -106,7 +106,7 @@ jobs:
         env:
           VITE_ADMOB_ENABLED: ${{ vars.VITE_ADMOB_ENABLED || 'true' }}
         run: |
-          PACKAGES="@capacitor/core@8 @capacitor/cli@8 @capacitor/android@8"
+          PACKAGES="@capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8"
           if [ "$VITE_ADMOB_ENABLED" = "true" ]; then
             PACKAGES="$PACKAGES @capacitor-community/admob@8"
           fi
@@ -119,12 +119,14 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Verify AdMob plugin registration
-        if: vars.VITE_ADMOB_ENABLED != 'false'
+      - name: Verify Capacitor plugin registration
         run: |
           echo "Registered Capacitor plugins:"
           cat android/app/src/main/assets/capacitor.plugins.json
-          grep -q "AdMob" android/app/src/main/assets/capacitor.plugins.json
+          grep -q "App" android/app/src/main/assets/capacitor.plugins.json
+          if [ "${{ vars.VITE_ADMOB_ENABLED || 'true' }}" = "true" ]; then
+            grep -q "AdMob" android/app/src/main/assets/capacitor.plugins.json
+          fi
 
       - name: Apply app launcher icons
         continue-on-error: true

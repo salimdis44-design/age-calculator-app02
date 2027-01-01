@@ -271,7 +271,7 @@ export function GreetingCardModal({
       role="region"
       aria-label={t(lang, 'শুভেচ্ছা কার্ড মেকার', 'Greeting Card Maker')}
       className={`fixed inset-x-0 top-0 z-[48] bg-[#F4F7FA] dark:bg-[#0D1A28] flex flex-col animate-panel ${
-        hasNativeBanner ? 'bottom-[128px] md:bottom-0' : 'bottom-[60px] md:bottom-0'
+        hasNativeBanner ? 'subpage-offset-banner' : 'bottom-[60px] md:bottom-0'
       }`}
     >
       <header className="bg-navy-800 text-white px-3 sm:px-6 h-14 sm:h-16 flex items-center gap-2.5 shrink-0 shadow-sm">

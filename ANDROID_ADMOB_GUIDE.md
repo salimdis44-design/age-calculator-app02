@@ -50,7 +50,7 @@
 git clone <YOUR_GITHUB_REPO_URL>
 cd <REPO_FOLDER>
 npm install
-npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor-community/admob@8
+npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor-community/admob@8
 npx cap add android
 ```
 

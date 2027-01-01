@@ -1,16 +1,16 @@
 /**
  * Safe, policy-friendly Google AdMob bridge for Capacitor native Android/iOS builds.
  *
- * Supports all 5 formats across the app:
- *   1. App Open     (foreground resume, 5m cooldown + 4h expiry check)
- *   2. Banner       (Adaptive bottom banner pinned above 60px nav bar on every screen)
- *   3. Interstitial (every 3 meaningful actions + 60s safety cooldown)
- *   4. Rewarded     (strictly per-visit unlock for Premium features — no 24h bypass)
- *   5. Native       (guarded layout-aware hook across feeds & free tools; invisible if unsupported)
+ * Supports all formats cleanly:
+ *   1. App Open     (foreground resume via native App state + visibilitychange, 60s cooldown, 4h expiry)
+ *   2. Banner       (Adaptive bottom banner pinned above the 60px mobile nav bar, live height sync)
+ *   3. Interstitial (every 3 meaningful actions + 45s safety cooldown, auto-preload & retry)
+ *   4. Rewarded     (strictly per-visit unlock for Premium features, instant preloaded play + event verification)
+ *   5. Native       (guarded layout-aware hook; stays safely hidden when plugin lacks showNativeAd)
  *
- * Plus UMP Consent (GDPR/EEA) handling prior to loading ads.
- * On regular web browsers / PWAs, every SDK call is a harmless no-op so no fake ads
- * or mock video players ever appear.
+ * Plus UMP Consent (GDPR/EEA) handling and full lifecycle event listeners from
+ * `@capacitor-community/admob@8`. On regular web browsers / PWAs, every SDK call is
+ * a harmless no-op so no fake ads or mock video players ever appear.
  */
 
 export type PremiumFeatureKey =
@@ -48,6 +48,10 @@ interface NativeAdRectOptions {
   height: number;
   isTesting?: boolean;
   placementId?: string;
+}
+
+interface PluginListenerHandle {
+  remove: () => Promise<void> | void;
 }
 
 interface CapacitorAdMobPlugin {
@@ -92,7 +96,7 @@ interface CapacitorAdMobPlugin {
   addListener?: (
     eventName: string,
     listenerFunc: (data: unknown) => void
-  ) => Promise<{ remove: () => Promise<void> | void }> | { remove: () => Promise<void> | void };
+  ) => Promise<PluginListenerHandle> | PluginListenerHandle;
   // Guarded optional native ad hooks (plugin version dependent — not present in v7/v8)
   showNativeAd?: (options: NativeAdRectOptions) => Promise<boolean | void>;
   hideNativeAd?: (options?: { placementId?: string }) => Promise<void>;
@@ -117,23 +121,36 @@ const TEST_IDS = {
 const ADMOB_ENABLED = import.meta.env.VITE_ADMOB_ENABLED === 'true';
 const IS_TESTING = import.meta.env.VITE_ADMOB_TESTING !== 'false';
 
+// When IS_TESTING is true, ALWAYS use Google's official test ad unit IDs so
+// unapproved/new real IDs can never cause No-Fill errors or invalid-traffic flags.
 const AD_IDS = {
   appOpen: IS_TESTING
     ? TEST_IDS.appOpen
     : import.meta.env.VITE_ADMOB_APP_OPEN_ID || TEST_IDS.appOpen,
-  banner: import.meta.env.VITE_ADMOB_BANNER_ID || TEST_IDS.banner,
-  interstitial:
-    import.meta.env.VITE_ADMOB_INTERSTITIAL_ID || TEST_IDS.interstitial,
-  rewarded: import.meta.env.VITE_ADMOB_REWARDED_ID || TEST_IDS.rewarded,
-  native: import.meta.env.VITE_ADMOB_NATIVE_ID || TEST_IDS.native,
+  banner: IS_TESTING
+    ? TEST_IDS.banner
+    : import.meta.env.VITE_ADMOB_BANNER_ID || TEST_IDS.banner,
+  interstitial: IS_TESTING
+    ? TEST_IDS.interstitial
+    : import.meta.env.VITE_ADMOB_INTERSTITIAL_ID || TEST_IDS.interstitial,
+  rewarded: IS_TESTING
+    ? TEST_IDS.rewarded
+    : import.meta.env.VITE_ADMOB_REWARDED_ID || TEST_IDS.rewarded,
+  native: IS_TESTING
+    ? TEST_IDS.native
+    : import.meta.env.VITE_ADMOB_NATIVE_ID || TEST_IDS.native,
 };
 
-// Policy-safe frequency caps (protects AdMob account from disruptive-ad limits)
+// Policy-safe frequency caps
 const ACTIONS_BEFORE_INTERSTITIAL = 3;
-const INTERSTITIAL_COOLDOWN_MS = 60_000; // 60 seconds
-const APP_OPEN_COOLDOWN_MS = 5 * 60_000; // 5 minutes
+const INTERSTITIAL_COOLDOWN_MS = 45_000; // 45 seconds between interstitials
+const APP_OPEN_COOLDOWN_MS = 60_000; // 60 seconds between App Open ads
 const APP_OPEN_EXPIRY_MS = 4 * 60 * 60_000; // 4 hours (Google AdMob expiry rule)
-const FULLSCREEN_GRACE_MS = 30_000; // avoid firing App Open right after closing Interstitial/Rewarded
+const FULLSCREEN_GRACE_MS = 25_000; // never show App Open right after closing Interstitial/Rewarded
+const MIN_BACKGROUND_MS = 1_000; // ignore sub-second flickers
+const RETRY_DELAYS_MS = [3_000, 8_000, 20_000];
+const LOADING_SAFETY_TIMEOUT_MS = 10_000;
+const BANNER_MARGIN_PX = 62; // sits cleanly above the 60px mobile bottom navigation bar
 
 export interface AdLoadingState {
   bannerLoading: boolean;
@@ -141,28 +158,82 @@ export interface AdLoadingState {
 }
 
 let initialized = false;
+let initPromise: Promise<boolean> | null = null;
+let listenersAttached = false;
 let bannerVisible = false;
+let bannerHeightPx = 0;
 let bannerPauseCount = 0;
+let bannerRetryCount = 0;
+let bannerRetryTimer: number | null = null;
 let actionCount = 0;
 let lastInterstitialAt = 0;
 let lastAppOpenAt = 0;
 let lastFullscreenAdClosedAt = 0;
+let wentBackgroundAt = 0;
 let fullscreenAdShowing = false;
 let loadedAppOpenId: string | undefined;
 let appOpenLoadedAt = 0;
 let interstitialReady = false;
 let interstitialPreparing: Promise<boolean> | null = null;
+let interstitialRetryCount = 0;
+let interstitialRetryTimer: number | null = null;
 let rewardedReady = false;
 let rewardedPreparing: Promise<boolean> | null = null;
+let rewardedRetryCount = 0;
+let rewardedRetryTimer: number | null = null;
 let appOpenPreparing: Promise<boolean> | null = null;
+let appOpenRetryCount = 0;
+let appOpenRetryTimer: number | null = null;
+let loadingSafetyTimer: number | null = null;
+
 let adLoadingState: AdLoadingState = {
   bannerLoading: false,
   interstitialLoading: false,
 };
 const loadingListeners = new Set<(state: AdLoadingState) => void>();
+const bannerListeners = new Set<(visible: boolean) => void>();
+
+function applyBannerCssVar(visible: boolean, height: number): void {
+  if (typeof document === 'undefined') return;
+  const effective = visible ? Math.max(50, Math.min(120, Math.round(height || 64))) : 0;
+  document.documentElement.style.setProperty('--ad-banner-height', `${effective}px`);
+}
+
+function setBannerVisibility(visible: boolean, height?: number): void {
+  if (typeof height === 'number' && height > 0) {
+    bannerHeightPx = height;
+  } else if (visible && bannerHeightPx <= 0) {
+    bannerHeightPx = 64;
+  }
+  const changed = bannerVisible !== visible;
+  bannerVisible = visible;
+  applyBannerCssVar(visible, bannerHeightPx);
+  if (changed) {
+    bannerListeners.forEach((cb) => cb(visible));
+  }
+}
+
+export function onBannerVisibilityChange(cb: (visible: boolean) => void): () => void {
+  bannerListeners.add(cb);
+  cb(bannerVisible);
+  return () => {
+    bannerListeners.delete(cb);
+  };
+}
 
 function updateAdLoading(patch: Partial<AdLoadingState>): void {
   adLoadingState = { ...adLoadingState, ...patch };
+  if (loadingSafetyTimer !== null) {
+    window.clearTimeout(loadingSafetyTimer);
+    loadingSafetyTimer = null;
+  }
+  if (adLoadingState.interstitialLoading && typeof window !== 'undefined') {
+    loadingSafetyTimer = window.setTimeout(() => {
+      loadingSafetyTimer = null;
+      adLoadingState = { ...adLoadingState, interstitialLoading: false };
+      loadingListeners.forEach((cb) => cb(adLoadingState));
+    }, LOADING_SAFETY_TIMEOUT_MS);
+  }
   loadingListeners.forEach((cb) => cb(adLoadingState));
 }
 
@@ -201,6 +272,153 @@ export function isAdFreeActive(): boolean {
   return false;
 }
 
+/**
+ * Mark that the app transitioned into the background so returning to foreground
+ * triggers App Open cleanly while ignoring sub-second focus flickers.
+ */
+export function markAppBackgrounded(): void {
+  wentBackgroundAt = Date.now();
+}
+
+function scheduleRetry(
+  kind: 'banner' | 'interstitial' | 'rewarded' | 'appOpen',
+  admob: CapacitorAdMobPlugin
+): void {
+  if (typeof window === 'undefined') return;
+  if (kind === 'banner') {
+    if (bannerRetryTimer !== null || bannerRetryCount >= RETRY_DELAYS_MS.length) return;
+    const delay = RETRY_DELAYS_MS[bannerRetryCount++];
+    bannerRetryTimer = window.setTimeout(() => {
+      bannerRetryTimer = null;
+      void showAdaptiveBanner(admob);
+    }, delay);
+  } else if (kind === 'interstitial') {
+    if (interstitialRetryTimer !== null || interstitialRetryCount >= RETRY_DELAYS_MS.length) return;
+    const delay = RETRY_DELAYS_MS[interstitialRetryCount++];
+    interstitialRetryTimer = window.setTimeout(() => {
+      interstitialRetryTimer = null;
+      void preloadInterstitial(admob);
+    }, delay);
+  } else if (kind === 'rewarded') {
+    if (rewardedRetryTimer !== null || rewardedRetryCount >= RETRY_DELAYS_MS.length) return;
+    const delay = RETRY_DELAYS_MS[rewardedRetryCount++];
+    rewardedRetryTimer = window.setTimeout(() => {
+      rewardedRetryTimer = null;
+      void preloadRewarded(admob);
+    }, delay);
+  } else {
+    if (appOpenRetryTimer !== null || appOpenRetryCount >= RETRY_DELAYS_MS.length) return;
+    const delay = RETRY_DELAYS_MS[appOpenRetryCount++];
+    appOpenRetryTimer = window.setTimeout(() => {
+      appOpenRetryTimer = null;
+      void preloadAppOpen(admob);
+    }, delay);
+  }
+}
+
+function attachGlobalListeners(admob: CapacitorAdMobPlugin): void {
+  if (listenersAttached || typeof admob.addListener !== 'function') return;
+  listenersAttached = true;
+
+  const listen = (event: string, cb: (data: unknown) => void) => {
+    try {
+      void admob.addListener?.(event, cb);
+    } catch {
+      // Ignore unsupported event names safely
+    }
+  };
+
+  // Banner lifecycle (exact strings from @capacitor-community/admob)
+  listen('bannerAdLoaded', () => {
+    bannerRetryCount = 0;
+    setBannerVisibility(true);
+    updateAdLoading({ bannerLoading: false });
+    if (bannerPauseCount > 0 && typeof admob.hideBanner === 'function') {
+      void admob.hideBanner();
+    }
+  });
+  listen('bannerAdSizeChanged', (data) => {
+    const h = (data as { height?: number } | null)?.height;
+    if (typeof h === 'number' && h > 0) {
+      setBannerVisibility(true, h);
+    }
+  });
+  listen('bannerAdFailedToLoad', () => {
+    updateAdLoading({ bannerLoading: false });
+    if (!bannerVisible) {
+      scheduleRetry('banner', admob);
+    }
+  });
+
+  // Interstitial lifecycle
+  listen('interstitialAdLoaded', () => {
+    interstitialReady = true;
+    interstitialRetryCount = 0;
+  });
+  listen('interstitialAdFailedToLoad', () => {
+    interstitialReady = false;
+    scheduleRetry('interstitial', admob);
+  });
+  listen('interstitialAdDismissed', () => {
+    interstitialReady = false;
+    fullscreenAdShowing = false;
+    lastFullscreenAdClosedAt = Date.now();
+    updateAdLoading({ interstitialLoading: false });
+    void preloadInterstitial(admob);
+  });
+  listen('interstitialAdFailedToShow', () => {
+    interstitialReady = false;
+    fullscreenAdShowing = false;
+    lastFullscreenAdClosedAt = Date.now();
+    updateAdLoading({ interstitialLoading: false });
+    scheduleRetry('interstitial', admob);
+  });
+
+  // Rewarded lifecycle
+  listen('onRewardedVideoAdLoaded', () => {
+    rewardedReady = true;
+    rewardedRetryCount = 0;
+  });
+  listen('onRewardedVideoAdFailedToLoad', () => {
+    rewardedReady = false;
+    scheduleRetry('rewarded', admob);
+  });
+  listen('onRewardedVideoAdDismissed', () => {
+    rewardedReady = false;
+    fullscreenAdShowing = false;
+    lastFullscreenAdClosedAt = Date.now();
+    updateAdLoading({ interstitialLoading: false });
+    void preloadRewarded(admob);
+  });
+  listen('onRewardedVideoAdFailedToShow', () => {
+    rewardedReady = false;
+    fullscreenAdShowing = false;
+    lastFullscreenAdClosedAt = Date.now();
+    updateAdLoading({ interstitialLoading: false });
+    scheduleRetry('rewarded', admob);
+  });
+
+  // App Open lifecycle (@capacitor-community/admob v8)
+  listen('appOpenAdLoaded', (data) => {
+    const unitId = (data as { adUnitId?: string } | null)?.adUnitId;
+    loadedAppOpenId = unitId || AD_IDS.appOpen;
+    appOpenLoadedAt = Date.now();
+    appOpenRetryCount = 0;
+  });
+  listen('appOpenAdFailedToLoad', () => {
+    loadedAppOpenId = undefined;
+    appOpenLoadedAt = 0;
+    scheduleRetry('appOpen', admob);
+  });
+  listen('appOpenAdClosed', () => {
+    fullscreenAdShowing = false;
+    lastFullscreenAdClosedAt = Date.now();
+    loadedAppOpenId = undefined;
+    appOpenLoadedAt = 0;
+    void preloadAppOpen(admob);
+  });
+}
+
 async function handleUMPConsent(admob: CapacitorAdMobPlugin): Promise<void> {
   if (typeof admob.requestConsentInfo !== 'function') return;
   try {
@@ -223,6 +441,47 @@ async function handleUMPConsent(admob: CapacitorAdMobPlugin): Promise<void> {
   }
 }
 
+async function showAdaptiveBanner(admob: CapacitorAdMobPlugin): Promise<boolean> {
+  try {
+    updateAdLoading({ bannerLoading: true });
+    await admob.showBanner({
+      adId: AD_IDS.banner,
+      adSize: 'ADAPTIVE_BANNER',
+      position: 'BOTTOM_CENTER',
+      margin: BANNER_MARGIN_PX,
+      isTesting: IS_TESTING,
+    });
+    bannerRetryCount = 0;
+    setBannerVisibility(true);
+    if (bannerPauseCount > 0 && typeof admob.hideBanner === 'function') {
+      void admob.hideBanner();
+    }
+    return true;
+  } catch {
+    try {
+      await admob.showBanner({
+        adId: AD_IDS.banner,
+        adSize: 'BANNER',
+        position: 'BOTTOM_CENTER',
+        margin: BANNER_MARGIN_PX,
+        isTesting: IS_TESTING,
+      });
+      bannerRetryCount = 0;
+      setBannerVisibility(true, 56);
+      if (bannerPauseCount > 0 && typeof admob.hideBanner === 'function') {
+        void admob.hideBanner();
+      }
+      return true;
+    } catch {
+      setBannerVisibility(false);
+      scheduleRetry('banner', admob);
+      return false;
+    }
+  } finally {
+    updateAdLoading({ bannerLoading: false });
+  }
+}
+
 function preloadAppOpen(admob: CapacitorAdMobPlugin): Promise<boolean> {
   if (typeof admob.loadAppOpen !== 'function') return Promise.resolve(false);
   if (appOpenPreparing) return appOpenPreparing;
@@ -234,10 +493,12 @@ function preloadAppOpen(admob: CapacitorAdMobPlugin): Promise<boolean> {
       });
       loadedAppOpenId = res?.adUnitId || AD_IDS.appOpen;
       appOpenLoadedAt = Date.now();
+      appOpenRetryCount = 0;
       return true;
     } catch {
       loadedAppOpenId = undefined;
       appOpenLoadedAt = 0;
+      scheduleRetry('appOpen', admob);
       return false;
     } finally {
       appOpenPreparing = null;
@@ -258,9 +519,11 @@ function preloadInterstitial(admob: CapacitorAdMobPlugin): Promise<boolean> {
         isTesting: IS_TESTING,
       });
       interstitialReady = true;
+      interstitialRetryCount = 0;
       return true;
     } catch {
       interstitialReady = false;
+      scheduleRetry('interstitial', admob);
       return false;
     } finally {
       interstitialPreparing = null;
@@ -281,9 +544,11 @@ function preloadRewarded(admob: CapacitorAdMobPlugin): Promise<boolean> {
         isTesting: IS_TESTING,
       });
       rewardedReady = true;
+      rewardedRetryCount = 0;
       return true;
     } catch {
       rewardedReady = false;
+      scheduleRetry('rewarded', admob);
       return false;
     } finally {
       rewardedPreparing = null;
@@ -294,70 +559,47 @@ function preloadRewarded(admob: CapacitorAdMobPlugin): Promise<boolean> {
 }
 
 /**
- * Initialize UMP Consent + AdMob SDK + Adaptive Banner + preload App Open,
- * Interstitial, and Rewarded ads safely inside native Capacitor builds.
+ * Initialize UMP Consent + AdMob SDK + listeners + Adaptive Banner + parallel
+ * preload of App Open, Interstitial, and Rewarded ads inside native Capacitor builds.
  */
 export async function initAdMob(): Promise<boolean> {
   const admob = getPlugin();
   if (!admob) return false;
   if (initialized) return bannerVisible;
+  if (initPromise) return initPromise;
 
-  try {
-    updateAdLoading({ bannerLoading: true });
-    await admob.initialize({
-      initializeForTesting: IS_TESTING,
-    });
-    initialized = true;
-
-    await handleUMPConsent(admob);
-
+  initPromise = (async () => {
     try {
-      await admob.showBanner({
-        adId: AD_IDS.banner,
-        adSize: 'ADAPTIVE_BANNER',
-        position: 'BOTTOM_CENTER',
-        margin: 62, // keeps banner cleanly above the 60px bottom navigation bar
-        isTesting: IS_TESTING,
+      updateAdLoading({ bannerLoading: true });
+      await admob.initialize({
+        initializeForTesting: IS_TESTING,
       });
-      bannerVisible = true;
-      if (bannerPauseCount > 0 && typeof admob.hideBanner === 'function') {
-        void admob.hideBanner();
-      }
+      initialized = true;
+      attachGlobalListeners(admob);
+
+      await handleUMPConsent(admob);
+
+      const [bannerRes] = await Promise.allSettled([
+        showAdaptiveBanner(admob),
+        preloadInterstitial(admob),
+        preloadAppOpen(admob),
+        preloadRewarded(admob),
+      ]);
+
+      return bannerRes.status === 'fulfilled' ? bannerRes.value : bannerVisible;
     } catch {
-      try {
-        await admob.showBanner({
-          adId: AD_IDS.banner,
-          adSize: 'BANNER',
-          position: 'BOTTOM_CENTER',
-          margin: 62,
-          isTesting: IS_TESTING,
-        });
-        bannerVisible = true;
-        if (bannerPauseCount > 0 && typeof admob.hideBanner === 'function') {
-          void admob.hideBanner();
-        }
-      } catch {
-        bannerVisible = false;
-      }
-    } finally {
       updateAdLoading({ bannerLoading: false });
+      return false;
+    } finally {
+      initPromise = null;
     }
+  })();
 
-    await Promise.allSettled([
-      preloadInterstitial(admob),
-      preloadAppOpen(admob),
-      preloadRewarded(admob),
-    ]);
-
-    return bannerVisible;
-  } catch {
-    updateAdLoading({ bannerLoading: false });
-    return false;
-  }
+  return initPromise;
 }
 
 /**
- * Show an App Open ad when returning from background (5m cooldown & 4h expiry check).
+ * Show an App Open ad when returning from background (60s cooldown & 4h expiry check).
  * Requires @capacitor-community/admob v8+ (`loadAppOpen` / `isAppOpenLoaded` / `showAppOpen`).
  */
 export async function maybeShowAppOpenAd(): Promise<boolean> {
@@ -373,6 +615,12 @@ export async function maybeShowAppOpenAd(): Promise<boolean> {
   }
 
   const now = Date.now();
+  // Require that the app actually spent a brief moment in background
+  if (wentBackgroundAt > 0 && now - wentBackgroundAt < MIN_BACKGROUND_MS) {
+    return false;
+  }
+  wentBackgroundAt = 0;
+
   if (
     now - lastAppOpenAt < APP_OPEN_COOLDOWN_MS ||
     now - lastFullscreenAdClosedAt < FULLSCREEN_GRACE_MS
@@ -404,6 +652,7 @@ export async function maybeShowAppOpenAd(): Promise<boolean> {
   } catch {
     loadedAppOpenId = undefined;
     appOpenLoadedAt = 0;
+    scheduleRetry('appOpen', admob);
     return false;
   } finally {
     fullscreenAdShowing = false;
@@ -413,20 +662,24 @@ export async function maybeShowAppOpenAd(): Promise<boolean> {
 }
 
 /**
- * Call after meaningful user actions (tab switches, mode switches, saves, PNG export).
- * Triggers an interstitial once every 3 actions with a 60s safety cooldown.
- * Only locks out for 60s after an interstitial actually displays successfully.
+ * Call after meaningful user actions (tab switches, tool opens, saves, PNG export).
+ * Triggers an interstitial once every 3 actions with a 45s safety cooldown.
+ * Only locks out after an interstitial actually displays successfully.
  */
 export async function recordActionAndMaybeShowInterstitial(): Promise<void> {
   const admob = getPlugin();
-  if (!admob || !initialized || fullscreenAdShowing) return;
+  if (!admob || fullscreenAdShowing) return;
+
+  if (!initialized) {
+    void initAdMob();
+    return;
+  }
 
   actionCount += 1;
   const now = Date.now();
   const cooledDown = now - lastInterstitialAt >= INTERSTITIAL_COOLDOWN_MS;
 
   if (actionCount < ACTIONS_BEFORE_INTERSTITIAL || !cooledDown) {
-    // Keep interstitial warmed up silently ahead of time
     if (!interstitialReady && !interstitialPreparing) {
       void preloadInterstitial(admob);
     }
@@ -434,20 +687,23 @@ export async function recordActionAndMaybeShowInterstitial(): Promise<void> {
   }
 
   if (!interstitialReady) {
+    updateAdLoading({ interstitialLoading: true });
     const ready = await preloadInterstitial(admob);
+    updateAdLoading({ interstitialLoading: false });
     if (!ready) return;
   }
 
   try {
+    // Ensure WebView loading backdrop is completely hidden BEFORE presenting native ad
+    updateAdLoading({ interstitialLoading: false });
     fullscreenAdShowing = true;
-    updateAdLoading({ interstitialLoading: true });
     await admob.showInterstitial();
     actionCount = 0;
     lastInterstitialAt = Date.now();
     interstitialReady = false;
   } catch {
-    // Do NOT trigger 60s cooldown on failure — retry preload right away
     interstitialReady = false;
+    scheduleRetry('interstitial', admob);
   } finally {
     fullscreenAdShowing = false;
     lastFullscreenAdClosedAt = Date.now();
@@ -458,8 +714,8 @@ export async function recordActionAndMaybeShowInterstitial(): Promise<void> {
 
 /**
  * Show a real Rewarded Video Ad to unlock a premium feature for the current open/visit.
- * Reuses a preloaded rewarded ad immediately when ready (no redundant double-prepare),
- * and only grants unlock when the reward is actually earned.
+ * Waits for initialization if tapped quickly, reuses a preloaded ad immediately when ready,
+ * and clears the WebView loading overlay BEFORE showing the native fullscreen video.
  */
 export async function showRewardedAdFor(
   _rewardType: RewardType
@@ -467,11 +723,17 @@ export async function showRewardedAdFor(
   const admob = getPlugin();
   if (
     !admob ||
-    !initialized ||
     typeof admob.prepareRewardVideoAd !== 'function' ||
     typeof admob.showRewardVideoAd !== 'function'
   ) {
     return 'unavailable';
+  }
+
+  if (!initialized) {
+    await initAdMob();
+    if (!initialized) {
+      return 'unavailable';
+    }
   }
 
   if (fullscreenAdShowing) {
@@ -479,13 +741,13 @@ export async function showRewardedAdFor(
   }
 
   let earnedViaEvent = false;
-  let listenerHandle: { remove: () => Promise<void> | void } | null = null;
+  let listenerHandle: PluginListenerHandle | null = null;
 
   try {
-    updateAdLoading({ interstitialLoading: true });
-
     if (!rewardedReady) {
+      updateAdLoading({ interstitialLoading: true });
       const ready = await preloadRewarded(admob);
+      updateAdLoading({ interstitialLoading: false });
       if (!ready) {
         return 'failed';
       }
@@ -502,6 +764,8 @@ export async function showRewardedAdFor(
       }
     }
 
+    // Clear WebView skeleton before launching native video Activity
+    updateAdLoading({ interstitialLoading: false });
     fullscreenAdShowing = true;
     const reward = await admob.showRewardVideoAd();
     rewardedReady = false;
@@ -513,6 +777,7 @@ export async function showRewardedAdFor(
     return rewardValid ? 'rewarded' : 'failed';
   } catch {
     rewardedReady = false;
+    scheduleRetry('rewarded', admob);
     return 'failed';
   } finally {
     fullscreenAdShowing = false;
@@ -574,8 +839,8 @@ export async function hideNativeAdPlacement(placementId: string): Promise<void> 
 
 /**
  * Ref-counted helper that temporarily hides the floating bottom AdMob banner
- * while modals, drawers, or bottom sheets are open — preventing overlap on
- * interactive buttons (also required by Google AdMob accidental-click policy).
+ * while modals or drawers cover the screen — preventing overlap on buttons
+ * (also required by Google AdMob accidental-click policy).
  */
 export function pauseNativeBanner(): () => void {
   bannerPauseCount += 1;

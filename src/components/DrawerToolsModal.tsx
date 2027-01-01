@@ -271,7 +271,7 @@ export function DrawerToolsModal({
       role="region"
       aria-label={lang === 'bn' ? meta.titleBn : meta.titleEn}
       className={`fixed inset-x-0 top-0 z-[45] bg-[#F4F7FA] dark:bg-[#0D1A28] flex flex-col animate-panel ${
-        hasNativeBanner ? 'bottom-[128px] md:bottom-0' : 'bottom-[60px] md:bottom-0'
+        hasNativeBanner ? 'subpage-offset-banner' : 'bottom-[60px] md:bottom-0'
       }`}
     >
       {/* Native full-width top app bar with Back button */}

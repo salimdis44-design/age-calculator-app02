@@ -32,6 +32,7 @@ import {
 } from '../services/notifications';
 import { NativeAdSlot } from './NativeAdSlot';
 import { pauseNativeBanner } from '../services/admob';
+import { registerBackHandler } from '../utils/backNavigation';
 import {
   calculateAge,
   getEventCountdown,
@@ -112,7 +113,12 @@ export function SavedBirthdaysView({
 
   useEffect(() => {
     if (!modalOpen) return;
-    return pauseNativeBanner();
+    const releaseBanner = pauseNativeBanner();
+    const releaseBack = registerBackHandler(() => setModalOpen(false));
+    return () => {
+      releaseBack();
+      releaseBanner();
+    };
   }, [modalOpen]);
 
   const [editingId, setEditingId] = useState<string | null>(null);

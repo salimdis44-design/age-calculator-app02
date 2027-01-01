@@ -72,6 +72,7 @@ import {
   recordActionAndMaybeShowInterstitial,
 } from '../services/admob';
 import { NativeAdSlot } from './NativeAdSlot';
+import { registerBackHandler } from '../utils/backNavigation';
 import { PremiumGate } from './PremiumGate';
 
 interface AgeCalculatorViewProps {
@@ -152,7 +153,12 @@ export function AgeCalculatorView({
 
   useEffect(() => {
     if (!showSavePrompt) return;
-    return pauseNativeBanner();
+    const releaseBanner = pauseNativeBanner();
+    const releaseBack = registerBackHandler(() => setShowSavePrompt(false));
+    return () => {
+      releaseBack();
+      releaseBanner();
+    };
   }, [showSavePrompt]);
 
   const [saveNameDraft, setSaveNameDraft] = useState('');

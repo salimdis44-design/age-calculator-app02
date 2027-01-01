@@ -33,10 +33,13 @@ import { getTodayDate, parseLocalDate, toDateInputValue } from './utils/ageCalc'
 import { t, toLocalDigits } from './utils/i18n';
 import {
   initAdMob,
+  markAppBackgrounded,
   maybeShowAppOpenAd,
+  onBannerVisibilityChange,
   pauseNativeBanner,
   recordActionAndMaybeShowInterstitial,
 } from './services/admob';
+import { runTopBackHandler } from './utils/backNavigation';
 import { syncNativeReminder } from './services/notifications';
 import appLogo from './assets/images/app-logo.png';
 import { AdLoadingSkeletons } from './components/AdLoadingSkeleton';
@@ -259,6 +262,11 @@ export default function App() {
 
   // Initialize native AdMob only after leaving splash screen (no-op on web/PWA)
   useEffect(() => {
+    const unsubscribe = onBannerVisibilityChange(setHasNativeBanner);
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
     if (showSplash) return;
     let active = true;
     initAdMob().then((visible) => {
@@ -271,17 +279,199 @@ export default function App() {
     };
   }, [showSplash]);
 
-  // Show App Open ad safely when returning to foreground (5m cooldown & 4h expiry enforced in bridge)
+  // Latest navigation state ref for hardware/gesture Back button handling
+  const backStateRef = useRef({
+    showSplash,
+    showPrivacy,
+    drawerOpen,
+    greetingOpen: greetingCardState.open,
+    activeTool,
+    activeTab,
+    calcMode,
+    lang,
+  });
+  backStateRef.current = {
+    showSplash,
+    showPrivacy,
+    drawerOpen,
+    greetingOpen: greetingCardState.open,
+    activeTool,
+    activeTab,
+    calcMode,
+    lang,
+  };
+  const lastBackPressRef = useRef(0);
+
+  const handleBackNavigation = useCallback((): boolean => {
+    const s = backStateRef.current;
+    if (s.showPrivacy) {
+      setShowPrivacy(false);
+      return true;
+    }
+    if (s.drawerOpen) {
+      if (!runTopBackHandler()) {
+        setDrawerOpen(false);
+      }
+      return true;
+    }
+    if (runTopBackHandler()) {
+      return true;
+    }
+    if (s.greetingOpen) {
+      setGreetingCardState({ open: false });
+      return true;
+    }
+    if (s.activeTool) {
+      setActiveTool(null);
+      return true;
+    }
+    if (s.activeTab !== 'calculator') {
+      setActiveTab('calculator');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return true;
+    }
+    if (s.calcMode !== 'age') {
+      setCalcMode('age');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return true;
+    }
+    if (s.showSplash) {
+      return false;
+    }
+    // Root Home screen: double-back within 2s to exit app
+    const now = Date.now();
+    if (now - lastBackPressRef.current < 2000) {
+      return false;
+    }
+    lastBackPressRef.current = now;
+    showToast(
+      t(
+        s.lang,
+        'অ্যাপ বন্ধ করতে আবার ব্যাক চাপুন',
+        'Press back again to exit'
+      )
+    );
+    return true;
+  }, [showToast]);
+
+  // Native Android hardware/gesture Back + App Open foreground resume via @capacitor/app
   useEffect(() => {
-    if (showSplash) return;
+    interface CapAppPlugin {
+      addListener?: (
+        event: string,
+        cb: (data: { isActive?: boolean; canGoBack?: boolean }) => void
+      ) => Promise<{ remove: () => Promise<void> | void }> | { remove: () => Promise<void> | void };
+      exitApp?: () => Promise<void> | void;
+    }
+    const cap = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: { App?: CapAppPlugin };
+        };
+      }
+    ).Capacitor;
+    const isNative = Boolean(cap?.isNativePlatform?.());
+    const appPlugin = cap?.Plugins?.App;
+
+    const handles: Array<{ remove: () => Promise<void> | void }> = [];
+    let disposed = false;
+
+    const register = (
+      event: string,
+      cb: (data: { isActive?: boolean; canGoBack?: boolean }) => void
+    ) => {
+      if (!appPlugin?.addListener) return;
+      try {
+        const res = appPlugin.addListener(event, cb);
+        if (res && typeof (res as Promise<unknown>).then === 'function') {
+          void (res as Promise<{ remove: () => Promise<void> | void }>).then((h) => {
+            if (disposed) void h?.remove?.();
+            else if (h) handles.push(h);
+          });
+        } else if (res) {
+          handles.push(res as { remove: () => Promise<void> | void });
+        }
+      } catch {
+        // Ignore unavailable listener
+      }
+    };
+
+    if (isNative && appPlugin?.addListener) {
+      register('backButton', () => {
+        const handled = handleBackNavigation();
+        if (!handled) {
+          void appPlugin.exitApp?.();
+        }
+      });
+      register('appStateChange', (state) => {
+        if (state?.isActive === false) {
+          markAppBackgrounded();
+        } else if (state?.isActive === true && !backStateRef.current.showSplash) {
+          void maybeShowAppOpenAd();
+        }
+      });
+    }
+
+    // Fallback visibilitychange listener (works on all Android WebViews & browsers)
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'hidden') {
+        markAppBackgrounded();
+      } else if (document.visibilityState === 'visible' && !backStateRef.current.showSplash) {
         void maybeShowAppOpenAd();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [showSplash]);
+
+    // Web/PWA browser back-button support when native @capacitor/app isn't handling it
+    const handlePopState = () => {
+      if (isNative && appPlugin?.addListener) return;
+      const handled = handleBackNavigation();
+      if (handled) {
+        window.history.pushState({ boyoshNav: true }, '');
+      }
+    };
+    if (!(isNative && appPlugin?.addListener)) {
+      window.addEventListener('popstate', handlePopState);
+    }
+
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('popstate', handlePopState);
+      handles.forEach((h) => {
+        try {
+          void h.remove?.();
+        } catch {
+          // Ignore cleanup failure
+        }
+      });
+    };
+  }, [handleBackNavigation]);
+
+  // Seed one history entry on web/PWA whenever navigating away from root Home
+  const isAtRootView =
+    !showPrivacy &&
+    !drawerOpen &&
+    !greetingCardState.open &&
+    !activeTool &&
+    activeTab === 'calculator' &&
+    calcMode === 'age';
+  const pushedGuardRef = useRef(false);
+  useEffect(() => {
+    const cap = (
+      window as unknown as {
+        Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { App?: { addListener?: unknown } } };
+      }
+    ).Capacitor;
+    if (cap?.isNativePlatform?.() && cap.Plugins?.App?.addListener) return;
+    if (!isAtRootView && !pushedGuardRef.current) {
+      pushedGuardRef.current = true;
+      window.history.pushState({ boyoshNav: true }, '');
+    } else if (isAtRootView) {
+      pushedGuardRef.current = false;
+    }
+  }, [isAtRootView]);
 
   // Hide floating native AdMob banner only while the slide-in drawer or short privacy dialog covers the screen.
   // Full-screen drawer tools and the Wish Card Studio sit cleanly ABOVE the live banner so ads stay active!
@@ -568,7 +758,11 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('calculator')}
+              onClick={() => {
+                setActiveTool(null);
+                setGreetingCardState({ open: false });
+                setActiveTab('calculator');
+              }}
               className="inline-flex items-center gap-2 text-[15px] sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
             >
               <img
@@ -726,7 +920,7 @@ export default function App() {
       {/* Quiet Footer with Privacy Policy */}
       <footer
         className={`max-w-5xl w-full mx-auto px-4 sm:px-6 pt-2 ${
-          hasNativeBanner ? 'pb-36 md:pb-24' : 'pb-20 md:pb-8'
+          hasNativeBanner ? 'footer-offset-banner' : 'pb-20 md:pb-8'
         }`}
       >
         <div className="border-t border-slate-200/80 pt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
@@ -791,7 +985,7 @@ export default function App() {
           role="status"
           aria-live="polite"
           className={`fixed left-1/2 -translate-x-1/2 z-[65] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg whitespace-nowrap animate-panel ${
-            hasNativeBanner ? 'bottom-36 md:bottom-6' : 'bottom-20 md:bottom-6'
+            hasNativeBanner ? 'toast-offset-banner' : 'bottom-20 md:bottom-6'
           }`}
         >
           {toast}

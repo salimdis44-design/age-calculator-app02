@@ -53,6 +53,7 @@ import {
 import { formatCompactBirthday, t, toLocalDigits } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
 import { DateSelectorBar } from './DateSelectorBar';
+import { registerBackHandler } from '../utils/backNavigation';
 import appLogo from '../assets/images/app-logo.png';
 
 interface SideDrawerProps {
@@ -106,6 +107,10 @@ export function SideDrawer({
   onNotify,
 }: SideDrawerProps) {
   const [editingProfile, setEditingProfile] = useState(false);
+  useEffect(() => {
+    if (!open || !editingProfile) return;
+    return registerBackHandler(() => setEditingProfile(false));
+  }, [open, editingProfile]);
   const [draftName, setDraftName] = useState('');
   const [draftDob, setDraftDob] = useState('1995-01-01');
   const fileRef = useRef<HTMLInputElement>(null);
