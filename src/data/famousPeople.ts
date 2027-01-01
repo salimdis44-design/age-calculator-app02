@@ -492,3 +492,58 @@ export async function fetchFamousBirthdaysByDate(
     return curatedMatches;
   }
 }
+
+export interface HistoricalEvent {
+  id: string;
+  year: number;
+  text: string;
+  wikiUrl?: string;
+}
+
+const historyEventCache = new Map<string, HistoricalEvent[]>();
+
+export async function fetchHistoricalEventsByDate(
+  month: number,
+  day: number
+): Promise<HistoricalEvent[]> {
+  const key = `ev-${month}-${day}`;
+  if (historyEventCache.has(key)) {
+    return historyEventCache.get(key)!;
+  }
+  try {
+    const mm = String(month).padStart(2, '0');
+    const dd = String(day).padStart(2, '0');
+    const res = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`,
+      { headers: { Accept: 'application/json' } }
+    );
+    if (!res.ok) throw new Error('Wikipedia events unavailable');
+    const data = (await res.json()) as {
+      events?: Array<{
+        year?: number;
+        text?: string;
+        pages?: Array<{
+          content_urls?: { desktop?: { page?: string }; mobile?: { page?: string } };
+        }>;
+      }>;
+    };
+    const raw = Array.isArray(data.events) ? data.events : [];
+    const sorted = [...raw]
+      .filter((e) => typeof e.year === 'number' && typeof e.text === 'string' && e.text.trim())
+      .sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
+      .slice(0, 12)
+      .map((e, idx) => ({
+        id: `ev-${month}-${day}-${e.year}-${idx}`,
+        year: e.year!,
+        text: e.text!.trim(),
+        wikiUrl:
+          e.pages?.[0]?.content_urls?.desktop?.page ||
+          e.pages?.[0]?.content_urls?.mobile?.page,
+      }));
+    historyEventCache.set(key, sorted);
+    return sorted;
+  } catch {
+    return [];
+  }
+}
+

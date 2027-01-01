@@ -7,10 +7,18 @@ import {
   addYearsClamped,
   diffInCalendarDays,
   getTodayDate,
+  isLeapYear,
   parseLocalDate,
   toBanglaDate,
   toDateInputValue,
 } from '../utils/ageCalc';
+import {
+  getDayOfYear,
+  getDaysInYear,
+  getDaysLeftInYear,
+  getISOWeekNumber,
+  getQuarter,
+} from '../utils/funExtras';
 import {
   formatDisplayDate,
   formatNumber,
@@ -235,6 +243,43 @@ export function DateMathView({ lang, defaultDate }: DateMathViewProps) {
               </span>
               <span>
                 {t(lang, 'শুরু:', 'From:')} {formatDisplayDate(computed.start, lang)}
+              </span>
+            </div>
+
+            <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sky-100/85 tabular-nums">
+              <span>
+                {t(lang, 'প্রান্তিক:', 'Quarter:')}{' '}
+                <strong className="font-semibold text-white">
+                  Q{toLocalDigits(getQuarter(computed.target), lang)}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-sky-300/40">·</span>
+              <span>
+                {t(lang, 'সপ্তাহ (ISO):', 'ISO week:')}{' '}
+                <strong className="font-semibold text-white">
+                  W{toLocalDigits(getISOWeekNumber(computed.target), lang)}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-sky-300/40">·</span>
+              <span>
+                {t(lang, 'বছরের দিন:', 'Day of year:')}{' '}
+                <strong className="font-semibold text-white">
+                  {toLocalDigits(getDayOfYear(computed.target), lang)}/
+                  {toLocalDigits(getDaysInYear(computed.target.getFullYear()), lang)}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-sky-300/40">·</span>
+              <span>
+                {t(lang, 'বছর শেষ হতে বাকি:', 'Days left in year:')}{' '}
+                <strong className="font-semibold text-white">
+                  {formatNumber(getDaysLeftInYear(computed.target), lang)} {t(lang, 'দিন', 'days')}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-sky-300/40">·</span>
+              <span className="font-medium text-white">
+                {isLeapYear(computed.target.getFullYear())
+                  ? t(lang, 'লিপ ইয়ার (৩৬৬ দিন)', 'Leap year (366 days)')
+                  : t(lang, 'সাধারণ বছর (৩৬৫ দিন)', 'Common year (365 days)')}
               </span>
             </div>
           </div>

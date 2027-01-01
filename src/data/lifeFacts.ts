@@ -132,3 +132,137 @@ export const LIFE_FACTS: LifeFact[] = [
     personalLabelEn: 'Estimated water consumed (liters)',
   },
 ];
+
+export const PREMIUM_LIFE_FACTS: LifeFact[] = [
+  {
+    id: 11,
+    titleBn: 'প্রতিদিন প্রায় ৭,০০০ লিটার রক্ত পাম্প',
+    titleEn: 'About 7,000 liters of blood pumped daily',
+    bodyBn:
+      'মানুষের হৃৎপিণ্ড প্রতিটি স্পন্দনে প্রায় ৭০ মিলিলিটার রক্ত পাম্প করে, যা দিনে ৭ হাজার লিটারেরও বেশি!',
+    bodyEn:
+      'With every beat pushing ~70 mL of blood, the human heart circulates more than 7,000 liters through your vessels each day.',
+    unit: 'count',
+    perYearValue: 365.25 * 7000,
+    personalLabelBn: 'আপনার হৃৎপিণ্ড পাম্প করেছে (লিটার)',
+    personalLabelEn: 'Estimated blood pumped (liters)',
+  },
+  {
+    id: 12,
+    titleBn: 'মাথার চুলের ক্রমাগত বৃদ্ধি',
+    titleEn: 'Continuous hair growth',
+    bodyBn:
+      'একজন মানুষের মাথার প্রতিটি চুল গড়ে মাসে প্রায় ১.২৫ সেন্টিমিটার (বছরে ~১৫ সেমি) করে বাড়ে।',
+    bodyEn:
+      'Individual scalp hairs grow around 1.25 cm per month—roughly 15 cm of new length every single year.',
+    unit: 'count',
+    perYearValue: 15,
+    personalLabelBn: 'একটি চুলের আনুমানিক মোট বৃদ্ধি (সেমি)',
+    personalLabelEn: 'Single-strand hair growth (cm)',
+  },
+  {
+    id: 13,
+    titleBn: 'হাতের নখের বৃদ্ধি',
+    titleEn: 'Steady fingernail growth',
+    bodyBn:
+      'মানুষের হাতের নখ প্রতি মাসে গড়ে ৩ মিলিমিটার বা বছরে প্রায় ৩.৬ সেন্টিমিটার করে বাড়ে।',
+    bodyEn:
+      'Fingernails grow approximately 3 mm per month—adding up to about 3.6 cm of nail growth per year.',
+    unit: 'count',
+    perYearValue: 3.6,
+    personalLabelBn: 'আনুমানিক নখের বৃদ্ধি (সেমি)',
+    personalLabelEn: 'Estimated fingernail growth (cm)',
+  },
+  {
+    id: 14,
+    titleBn: 'পৃথিবীজুড়ে হাঁটার মোট দূরত্ব',
+    titleEn: 'Total walking distance',
+    bodyBn:
+      'দৈনিক গড়ে ৬,০০০ কদম হাঁটলে প্রতি বছর প্রায় ১,৬০০ কিলোমিটারের বেশি পথ অতিক্রম করা হয়!',
+    bodyEn:
+      'Averaging ~6,000 steps per day adds up to more than 1,600 km walked every single year.',
+    unit: 'count',
+    perYearValue: 1650,
+    personalLabelBn: 'আপনার আনুমানিক হাঁটার দূরত্ব (কিমি)',
+    personalLabelEn: 'Estimated distance walked (km)',
+  },
+  {
+    id: 15,
+    titleBn: 'সারা জীবনে গৃহীত খাবার',
+    titleEn: 'Meals enjoyed in a lifetime',
+    bodyBn:
+      'দিনে প্রধান ৩ বেলা খাবার ধরলে বছরে ১,০৯৫ বার খাবার খাওয়া হয়—যার পেছনে লুকিয়ে থাকে হাজারো স্মৃতি।',
+    bodyEn:
+      'At three main meals a day, you enjoy about 1,095 meals every single year.',
+    unit: 'count',
+    perYearValue: 365.25 * 3,
+    personalLabelBn: 'আনুমানিক মোট প্রধান খাবার (বেলা)',
+    personalLabelEn: 'Estimated main meals eaten',
+  },
+  {
+    id: 16,
+    titleBn: 'ফুসফুসে শ্বাসের অক্সিজেন (ঘনমিটার)',
+    titleEn: 'Air inhaled every day',
+    bodyBn:
+      'স্বাভাবিক বিশ্রামেও একজন মানুষ প্রতিদিন প্রায় ১১,০০০ লিটার (১১ ঘনমিটার) বাতাস শ্বাসের মাধ্যমে গ্রহণ করেন।',
+    bodyEn:
+      'At rest, an adult breathes in roughly 11,000 liters (11 cubic meters) of air every day.',
+    unit: 'count',
+    perYearValue: 365.25 * 11,
+    personalLabelBn: 'আনুমানিক গৃহীত বাতাস (ঘনমিটার)',
+    personalLabelEn: 'Estimated air inhaled (m³)',
+  },
+  {
+    id: 17,
+    titleBn: 'প্রায় প্রতিদিন ৭,০০০–১০,০০০ শব্দ বলা',
+    titleEn: 'Thousands of words spoken daily',
+    bodyBn:
+      'একজন সাধারণ মানুষ গড়ে প্রতিদিন প্রায় ১০,০০০–১৬,০০০ শব্দ কথা বলেন—অর্থাৎ প্রতি বছর কয়েক ডজন উপন্যাসের সমান!',
+    bodyEn:
+      'People speak roughly 12,000 words on an average day—equivalent to dozens of full-length novels every year.',
+    unit: 'count',
+    perYearValue: 365.25 * 12000,
+    personalLabelBn: 'আপনার আনুমানিক বলা শব্দসংখ্যা',
+    personalLabelEn: 'Estimated words spoken',
+  },
+  {
+    id: 18,
+    titleBn: 'প্রতি বছর দেখা সূর্যোদয় ও সূর্যাস্ত',
+    titleEn: 'Sunrises & sunsets experienced',
+    bodyBn:
+      'প্রতিটি নতুন দিন পৃথিবীর ঘূর্ণনের সাথে আপনাকে একটি করে নতুন সূর্যোদয় ও সূর্যাস্তের সুযোগ দেয়।',
+    bodyEn:
+      'Every rotation of Earth gifts you one sunrise and one sunset—365 fresh starts each year.',
+    unit: 'count',
+    perYearValue: 365.25,
+    personalLabelBn: 'মোট সূর্যোদয় (আনুমানিক)',
+    personalLabelEn: 'Total sunrises experienced',
+  },
+  {
+    id: 19,
+    titleBn: 'বই পড়া ও শেখার সময়',
+    titleEn: 'Hours spent learning & reading',
+    bodyBn:
+      'দিনে মাত্র ৩০ মিনিট পড়াশোনা বা নতুন কিছু শেখায় ব্যয় করলে বছরে তা ১৮২ ঘণ্টারও বেশি হয়!',
+    bodyEn:
+      'Just 30 minutes of daily reading or learning builds over 182 hours of personal growth every year.',
+    unit: 'hours',
+    perYearValue: 182.5,
+    personalLabelBn: 'দিনে ৩০ মিনিট হিসেবে মোট সময়',
+    personalLabelEn: 'At 30 min/day equivalent',
+  },
+  {
+    id: 20,
+    titleBn: 'প্রতি বছর ~১২টি পূর্ণিমা',
+    titleEn: 'Roughly 12 full moons a year',
+    bodyBn:
+      'চাঁদ প্রতি ২৯.৫৩ দিনে একবার পৃথিবীকে প্রদক্ষিণ করে। তাই প্রতি বছর আকাশে গড়ে ১২ থেকে ১৩টি পূর্ণিমা দেখা যায়।',
+    bodyEn:
+      'Completing a full lunar cycle every 29.53 days gives Earth 12 to 13 bright full moons every year.',
+    unit: 'count',
+    perYearValue: 365.25 / 29.5306,
+    personalLabelBn: 'আপনার জীবনে পার হওয়া পূর্ণিমা',
+    personalLabelEn: 'Full moons in your lifetime',
+  },
+];
+

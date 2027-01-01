@@ -22,7 +22,10 @@ export type PremiumFeatureKey =
   | 'planetary'
   | 'premium_card'
   | 'visa'
-  | 'story_poster';
+  | 'story_poster'
+  | 'cosmic_report'
+  | 'deep_life_stats'
+  | 'birth_year_snapshot';
 
 export type RewardType = PremiumFeatureKey;
 

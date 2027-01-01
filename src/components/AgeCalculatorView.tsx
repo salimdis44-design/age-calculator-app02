@@ -41,9 +41,13 @@ import {
 } from '../utils/ageCalc';
 import { gregorianToHijriApprox } from '../utils/extraTools';
 import {
+  getBirthFlower,
+  getBirthSeason,
   getBirthstone,
   getChineseZodiac,
+  getDayOfYear,
   getGeneration,
+  getISOWeekNumber,
 } from '../utils/funExtras';
 import {
   formatCompactBirthday,
@@ -1094,6 +1098,34 @@ export function AgeCalculatorView({
                       {t(lang, 'জন্মরত্ন:', 'Birthstone:')}{' '}
                       <strong className="font-semibold text-slate-900">
                         {getBirthstone(dobParsed.getMonth(), lang)}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span>
+                      {t(lang, 'জন্মফুল:', 'Birth flower:')}{' '}
+                      <strong className="font-semibold text-slate-900">
+                        {getBirthFlower(dobParsed.getMonth(), lang)}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span>
+                      {t(lang, 'ঋতু:', 'Season:')}{' '}
+                      <strong className="font-semibold text-slate-900">
+                        {getBirthSeason(dobParsed.getMonth(), lang)}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span className="tabular-nums">
+                      {t(lang, 'বছরের দিন:', 'Day of year:')}{' '}
+                      <strong className="font-semibold text-slate-900">
+                        {toLocalDigits(getDayOfYear(dobParsed), lang)}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">·</span>
+                    <span className="tabular-nums">
+                      {t(lang, 'সপ্তাহ (ISO):', 'ISO week:')}{' '}
+                      <strong className="font-semibold text-slate-900">
+                        W{toLocalDigits(getISOWeekNumber(dobParsed), lang)}
                       </strong>
                     </span>
                     {isLeapYear(dobParsed.getFullYear()) && (

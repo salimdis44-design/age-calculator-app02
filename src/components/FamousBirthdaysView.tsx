@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Calendar, Loader2, Search, X } from 'lucide-react';
+import { ArrowRight, Calendar, History, Loader2, Search, X } from 'lucide-react';
 import { FamousPerson, Lang, SavedBirthday } from '../types';
 import {
   CURATED_FAMOUS_PEOPLE,
+  HistoricalEvent,
   fetchFamousBirthdaysByDate,
+  fetchHistoricalEventsByDate,
 } from '../data/famousPeople';
 import { MONTHS, t, toLocalDigits } from '../utils/i18n';
 import { NativeAdSlot } from './NativeAdSlot';
@@ -27,6 +29,9 @@ export function FamousBirthdaysView({
   const [query, setQuery] = useState('');
   const [datePeople, setDatePeople] = useState<FamousPerson[]>([]);
   const [loading, setLoading] = useState(false);
+  const [activePanel, setActivePanel] = useState<'births' | 'events'>('births');
+  const [historyEvents, setHistoryEvents] = useState<HistoricalEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
 
   useEffect(() => {
     setMonth(initialMonth);
@@ -53,6 +58,22 @@ export function FamousBirthdaysView({
         if (active) setLoading(false);
       });
 
+    return () => {
+      active = false;
+    };
+  }, [filterByDate, month, safeDay]);
+
+  useEffect(() => {
+    if (!filterByDate) return;
+    let active = true;
+    setEventsLoading(true);
+    fetchHistoricalEventsByDate(month, safeDay)
+      .then((res) => {
+        if (active) setHistoryEvents(res);
+      })
+      .finally(() => {
+        if (active) setEventsLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -192,7 +213,97 @@ export function FamousBirthdaysView({
 
       {/* Results list */}
       <div className="max-w-5xl mx-auto mt-6">
-        {loading && displayList.length === 0 ? (
+        {filterByDate && (
+          <div className="mb-4 flex items-center gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 max-w-md">
+            <button
+              type="button"
+              onClick={() => setActivePanel('births')}
+              className={`flex-1 min-h-[40px] px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+                activePanel === 'births'
+                  ? 'bg-navy-800 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {t(lang, 'বিখ্যাত জন্মদিন', 'Birthdays')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivePanel('events')}
+              className={`flex-1 min-h-[40px] px-3 py-1.5 rounded-lg text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                activePanel === 'events'
+                  ? 'bg-navy-800 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <History className="w-4 h-4 shrink-0" />
+              <span>{t(lang, 'এই দিনে ইতিহাসে', 'On This Day')}</span>
+            </button>
+          </div>
+        )}
+
+        {filterByDate && activePanel === 'events' ? (
+          eventsLoading && historyEvents.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 flex items-center justify-center gap-3 text-slate-600 shadow-sm border border-slate-100">
+              <Loader2 className="w-5 h-5 animate-spin text-navy-800" />
+              <span className="text-sm font-medium">
+                {t(lang, 'ইতিহাসের ঘটনা লোড হচ্ছে…', 'Loading historical events…')}
+              </span>
+            </div>
+          ) : historyEvents.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 text-center shadow-sm border border-slate-100">
+              <p className="text-base font-medium text-slate-800">
+                {t(
+                  lang,
+                  'এই তারিখের ঐতিহাসিক ঘটনা এখন পাওয়া যায়নি।',
+                  'No historical events available right now for this date.'
+                )}
+              </p>
+              <p className="text-xs text-slate-500 mt-1.5">
+                {t(
+                  lang,
+                  'ইন্টারনেট সংযোগ চালু থাকলে উইকিপিডিয়া থেকে ঘটনাগুলো দেখাবে।',
+                  'Connect to the internet to load live events from Wikipedia.'
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {historyEvents
+                .filter((ev) => {
+                  const q = query.trim().toLowerCase();
+                  if (!q) return true;
+                  return ev.text.toLowerCase().includes(q) || String(ev.year).includes(q);
+                })
+                .map((ev) => (
+                  <article
+                    key={ev.id}
+                    className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-navy-800 tabular-nums mb-1.5">
+                        {toLocalDigits(ev.year, lang)}
+                      </div>
+                      <p className="text-[14px] text-slate-800 leading-relaxed">
+                        {ev.text}
+                      </p>
+                    </div>
+                    {ev.wikiUrl && (
+                      <div className="flex justify-end">
+                        <a
+                          href={ev.wikiUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold tracking-wide text-navy-900 hover:bg-slate-50 transition-colors"
+                        >
+                          WIKIPEDIA <ArrowRight className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )}
+                  </article>
+                ))}
+            </div>
+          )
+        ) : loading && displayList.length === 0 ? (
           <div className="bg-white rounded-2xl p-10 flex items-center justify-center gap-3 text-slate-600 shadow-sm border border-slate-100">
             <Loader2 className="w-5 h-5 animate-spin text-navy-800" />
             <span className="text-sm font-medium">

@@ -5,8 +5,10 @@ import {
   calculateAge,
   calculateAgeDifference,
   getTodayDate,
+  parseLocalDate,
   toDateInputValue,
 } from '../utils/ageCalc';
+import { calcDoubleAgeDate, getGeneration } from '../utils/funExtras';
 import {
   formatDisplayDate,
   formatNumber,
@@ -34,6 +36,22 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
   const diff = useMemo(() => calculateAgeDifference(dob1, dob2), [dob1, dob2]);
   const age1 = useMemo(() => calculateAge(dob1, todayStr), [dob1, todayStr]);
   const age2 = useMemo(() => calculateAge(dob2, todayStr), [dob2, todayStr]);
+
+  const doubleAge = useMemo(() => {
+    const d1 = parseLocalDate(dob1);
+    const d2 = parseLocalDate(dob2);
+    if (!d1 || !d2) return null;
+    return calcDoubleAgeDate(d1, d2, getTodayDate());
+  }, [dob1, dob2]);
+
+  const combined = useMemo(() => {
+    if (!age1?.isValid || !age2?.isValid) return null;
+    const totalDays = age1.totalDays + age2.totalDays;
+    const totalWeeks = Math.floor(totalDays / 7);
+    const approxYears = Math.floor(totalDays / 365.2425);
+    const remDays = Math.max(0, Math.round(totalDays - approxYears * 365.2425));
+    return { totalDays, totalWeeks, approxYears, remDays };
+  }, [age1, age2]);
 
   const label1 = name1.trim() || t(lang, 'প্রথম ব্যক্তি', 'First person');
   const label2 = name2.trim() || t(lang, 'দ্বিতীয় ব্যক্তি', 'Second person');
@@ -222,13 +240,32 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                     <div>
                       <div className="font-semibold text-slate-900">{item.label}</div>
                       {item.age && (
-                        <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                          {formatDisplayDate(item.age.dob, lang)} ·{' '}
-                          {getWeekdayName(item.age.birthDayOfWeek, lang)}
-                        </div>
+                        <>
+                          <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                            {formatDisplayDate(item.age.dob, lang)} ·{' '}
+                            {getWeekdayName(item.age.birthDayOfWeek, lang)}
+                          </div>
+                          <div className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span>
+                              {t(lang, 'রাশি:', 'Zodiac:')}{' '}
+                              <strong className="font-medium text-slate-800">
+                                {lang === 'bn'
+                                  ? item.age.zodiac.nameBn
+                                  : item.age.zodiac.nameEn}
+                              </strong>
+                            </span>
+                            <span aria-hidden="true" className="text-slate-300">·</span>
+                            <span>
+                              {t(lang, 'প্রজন্ম:', 'Gen:')}{' '}
+                              <strong className="font-medium text-slate-800">
+                                {getGeneration(item.age.dob.getFullYear(), lang)}
+                              </strong>
+                            </span>
+                          </div>
+                        </>
                       )}
                     </div>
-                    <div className="text-sm font-medium text-slate-900 tabular-nums">
+                    <div className="text-sm font-medium text-slate-900 tabular-nums shrink-0">
                       {item.age?.isValid
                         ? formatYMD(
                             item.age.ymd.years,
@@ -242,6 +279,74 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                 ))}
               </div>
             </div>
+
+            {/* Double-Age Date & Combined Age highlights */}
+            {(doubleAge || combined) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {doubleAge && (
+                  <div className="bg-white border border-slate-200/90 rounded-2xl p-5">
+                    <div className="text-xs font-semibold text-navy-800 uppercase tracking-wide">
+                      {t(lang, 'দ্বিগুণ বয়সের তারিখ', 'Double-age date')}
+                    </div>
+                    <div className="text-xl font-bold text-slate-900 mt-2 tabular-nums">
+                      {formatDisplayDate(doubleAge.date, lang)}
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed tabular-nums">
+                      {t(
+                        lang,
+                        `এই দিনে বড়জনের বয়স (${toLocalDigits(doubleAge.olderAgeYears, 'bn')} বছর) ছোটজনের (${toLocalDigits(doubleAge.youngerAgeYears, 'bn')} বছর) ঠিক দ্বিগুণ${doubleAge.isPast ? ' ছিল' : ' হবে'}।`,
+                        `On this date the older person (${doubleAge.olderAgeYears} yrs) ${doubleAge.isPast ? 'was' : 'will be'} exactly 2× the younger person's age (${doubleAge.youngerAgeYears} yrs).`
+                      )}
+                    </p>
+                    <div className="text-xs font-medium text-slate-500 mt-2 tabular-nums">
+                      {doubleAge.daysFromToday === 0
+                        ? t(lang, 'আজই সেই বিশেষ দিন!', 'That special day is today!')
+                        : doubleAge.isPast
+                        ? t(
+                            lang,
+                            `${formatNumber(Math.abs(doubleAge.daysFromToday), 'bn')} দিন আগে পার হয়েছে`,
+                            `${formatNumber(Math.abs(doubleAge.daysFromToday), 'en')} days ago`
+                          )
+                        : t(
+                            lang,
+                            `${formatNumber(doubleAge.daysFromToday, 'bn')} দিন বাকি`,
+                            `In ${formatNumber(doubleAge.daysFromToday, 'en')} days`
+                          )}
+                    </div>
+                  </div>
+                )}
+
+                {combined && (
+                  <div className="bg-white border border-slate-200/90 rounded-2xl p-5">
+                    <div className="text-xs font-semibold text-navy-800 uppercase tracking-wide">
+                      {t(lang, 'দুজনের সম্মিলিত বয়স', 'Combined age')}
+                    </div>
+                    <div className="text-xl font-bold text-slate-900 mt-2 tabular-nums">
+                      {t(
+                        lang,
+                        `${formatNumber(combined.approxYears, 'bn')} বছর ${formatNumber(combined.remDays, 'bn')} দিন`,
+                        `${formatNumber(combined.approxYears, 'en')} yrs ${formatNumber(combined.remDays, 'en')} days`
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-600 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+                      <span>
+                        {t(lang, 'মোট দিন:', 'Total days:')}{' '}
+                        <strong className="font-semibold text-slate-900">
+                          {formatNumber(combined.totalDays, lang)}
+                        </strong>
+                      </span>
+                      <span aria-hidden="true" className="text-slate-300">·</span>
+                      <span>
+                        {t(lang, 'মোট সপ্তাহ:', 'Weeks:')}{' '}
+                        <strong className="font-semibold text-slate-900">
+                          {formatNumber(combined.totalWeeks, lang)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <NativeAdSlot placementId="age_diff_bottom" height={110} />
           </>
         )}

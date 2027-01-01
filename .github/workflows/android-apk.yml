@@ -110,7 +110,7 @@ jobs:
           if [ "$VITE_ADMOB_ENABLED" = "true" ]; then
             PACKAGES="$PACKAGES @capacitor-community/admob@7"
           fi
-          npm install --no-save --legacy-peer-deps $PACKAGES
+          npm install --legacy-peer-deps $PACKAGES
 
       - name: Create Android project and sync web assets
         run: |
@@ -118,6 +118,13 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+
+      - name: Verify AdMob plugin registration
+        if: vars.VITE_ADMOB_ENABLED != 'false'
+        run: |
+          echo "Registered Capacitor plugins:"
+          cat android/app/src/main/assets/capacitor.plugins.json
+          grep -q "AdMob" android/app/src/main/assets/capacitor.plugins.json
 
       - name: Apply app launcher icons
         continue-on-error: true
@@ -178,7 +185,7 @@ jobs:
           import os
 
           manifest_path = "android/app/src/main/AndroidManifest.xml"
-          app_id = os.environ["ADMOB_APP_ID"]
+          app_id = os.environ.get("ADMOB_APP_ID", "").strip() or "ca-app-pub-3940256099942544~3347511713"
           with open(manifest_path, "r", encoding="utf-8") as f:
               content = f.read()
 
