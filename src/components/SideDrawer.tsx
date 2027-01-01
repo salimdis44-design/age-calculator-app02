@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   Baby,
   Bell,
   Briefcase,
   CalendarClock,
+  CalendarHeart,
   CalendarSync,
   ChevronRight,
   Clock,
   Copy,
   Crown,
   Download,
+  FileText,
   Flag,
   Globe,
+  Globe2,
+  Grid3x3,
   HelpCircle,
   Mail,
   Moon,
@@ -404,6 +409,70 @@ export function SideDrawer({
               onClick={() => {
                 onClose();
                 onOpenTool('worldTime');
+              }}
+            />
+          </DrawerSection>
+
+          {/* Section 1A: Premium Life Studio (Strict Rewarded-Ad Locked) */}
+          <DrawerSection title={t(lang, 'প্রিমিয়াম লাইফ স্টুডিও', 'Premium Life Studio')}>
+            <DrawerItem
+              Icon={Grid3x3}
+              label={t(lang, 'জীবনের সাপ্তাহিক গ্রিড', 'Life Calendar (Weeks)')}
+              sub={t(lang, '৯০ বছরের ডট-গ্রিড ও PNG', '90-year dot grid + PNG poster')}
+              pro
+              onClick={() => {
+                onClose();
+                onOpenTool('lifeCalendar');
+              }}
+            />
+            <DrawerItem
+              Icon={Activity}
+              label={t(lang, 'বায়োরিদম চক্র গ্রাফ', 'Biorhythm Chart')}
+              sub={t(lang, 'শারীরিক, মানসিক ও মেধার গ্রাফ', '29-day energy sine-wave chart')}
+              pro
+              onClick={() => {
+                onClose();
+                onOpenTool('biorhythm');
+              }}
+            />
+            <DrawerItem
+              Icon={Globe2}
+              label={t(lang, 'বৈশ্বিক গড় আয়ু হিসাব', 'Life Expectancy')}
+              sub={t(lang, '৩২টি দেশের WHO ভিত্তিক তুলনা', 'WHO baselines for 32 countries')}
+              pro
+              onClick={() => {
+                onClose();
+                onOpenTool('lifeExpectancy');
+              }}
+            />
+            <DrawerItem
+              Icon={CalendarHeart}
+              label={t(lang, 'বিবাহবার্ষিকী ও মাইলফলক', 'Anniversary Milestones')}
+              sub={t(lang, 'উপহারের থিম ও বিশেষ দিনের হিসাব', 'Gift guide & 1k/10k day dates')}
+              pro
+              onClick={() => {
+                onClose();
+                onOpenTool('anniversary');
+              }}
+            />
+            <DrawerItem
+              Icon={Sparkles}
+              label={t(lang, 'গোল্ডেন ও জন্মবার পুনরাবৃত্তি', 'Golden & Weekday Repeats')}
+              sub={t(lang, 'একই বারে জন্মদিন ও হাফ-বার্থডে', 'Same-weekday matches (35 yrs)')}
+              pro
+              onClick={() => {
+                onClose();
+                onOpenTool('luckyRepeats');
+              }}
+            />
+            <DrawerItem
+              Icon={FileText}
+              label={t(lang, 'পূর্ণাঙ্গ লাইফ রিপোর্ট', 'Full Life Report Card')}
+              sub={t(lang, 'প্রিন্ট / PDF ও PNG এক্সপোর্ট', 'Printable A4 / PDF & PNG')}
+              pro
+              onClick={() => {
+                onClose();
+                onOpenTool('lifeReport');
               }}
             />
           </DrawerSection>

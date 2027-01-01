@@ -24,7 +24,13 @@ export type DrawerToolId =
   | 'visa'
   | 'countdowns'
   | 'reminders'
-  | 'faq';
+  | 'faq'
+  | 'lifeCalendar'
+  | 'biorhythm'
+  | 'lifeExpectancy'
+  | 'anniversary'
+  | 'luckyRepeats'
+  | 'lifeReport';
 
 export type GoalCategory = 'exam' | 'wedding' | 'travel' | 'launch' | 'other';
 

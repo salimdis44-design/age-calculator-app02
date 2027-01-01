@@ -25,7 +25,13 @@ export type PremiumFeatureKey =
   | 'story_poster'
   | 'cosmic_report'
   | 'deep_life_stats'
-  | 'birth_year_snapshot';
+  | 'birth_year_snapshot'
+  | 'life_calendar'
+  | 'biorhythm'
+  | 'life_expectancy'
+  | 'anniversary'
+  | 'lucky_repeats'
+  | 'life_report';
 
 export type RewardType = PremiumFeatureKey;
 

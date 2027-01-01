@@ -1,17 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   Baby,
   Bell,
   Briefcase,
+  CalendarHeart,
   CalendarSync,
   Check,
   ChevronDown,
+  FileText,
   Flag,
   Globe,
+  Globe2,
+  Grid3x3,
   HelpCircle,
   Moon,
   PawPrint,
   Plane,
+  Sparkles,
   Sun,
   Timer,
   Users,
@@ -66,6 +72,16 @@ import {
   ReminderSettingsPanel,
   VisaCounterPanel,
 } from './GlobalProTools';
+import {
+  BiorhythmPanel,
+  LifeCalendarPanel,
+  LifeExpectancyPanel,
+} from './PremiumLifePanels';
+import {
+  AnniversaryPanel,
+  LifeReportPanel,
+  LuckyRepeatsPanel,
+} from './PremiumStoryPanels';
 
 interface DrawerToolsModalProps {
   tool: DrawerToolId;
@@ -213,6 +229,36 @@ export function DrawerToolsModal({
       titleEn: 'Help & FAQ',
       Icon: HelpCircle,
     },
+    lifeCalendar: {
+      titleBn: 'জীবনের সাপ্তাহিক গ্রিড (90-Year Grid)',
+      titleEn: 'Life Calendar (Weeks Grid)',
+      Icon: Grid3x3,
+    },
+    biorhythm: {
+      titleBn: 'বায়োরিদম চক্র গ্রাফ (Biorhythm)',
+      titleEn: 'Biorhythm Cycle Chart',
+      Icon: Activity,
+    },
+    lifeExpectancy: {
+      titleBn: 'বৈশ্বিক গড় আয়ু ও অগ্রগতি',
+      titleEn: 'Global Life Expectancy',
+      Icon: Globe2,
+    },
+    anniversary: {
+      titleBn: 'বিবাহবার্ষিকী ও সম্পর্কের মাইলফলক',
+      titleEn: 'Anniversary Milestones',
+      Icon: CalendarHeart,
+    },
+    luckyRepeats: {
+      titleBn: 'গোল্ডেন বার্থডে ও জন্মবার পুনরাবৃত্তি',
+      titleEn: 'Golden & Weekday Repeats',
+      Icon: Sparkles,
+    },
+    lifeReport: {
+      titleBn: 'পূর্ণাঙ্গ লাইফ রিপোর্ট কার্ড (PDF/PNG)',
+      titleEn: 'Full Personal Life Report',
+      Icon: FileText,
+    },
   }[tool];
 
   const HeaderIcon = meta.Icon;
@@ -356,6 +402,89 @@ export function DrawerToolsModal({
               <FaqPanel lang={lang} />
               <NativeAdSlot placementId="drawer_faq" height={100} />
             </div>
+          )}
+          {tool === 'lifeCalendar' && (
+            <PremiumGate
+              lang={lang}
+              featureKey="life_calendar"
+              compact
+              titleBn="জীবনের সাপ্তাহিক গ্রিড (90-Year Grid)"
+              titleEn="Life Calendar (90-Year Grid)"
+              descriptionBn="আপনার জীবনের প্রতিটি সপ্তাহ একটি ডট-গ্রিডে দেখুন এবং PNG পোস্টার হিসেবে ডাউনলোড করুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Visualize every week of your life on a printable dot grid and export a high-res PNG. Watch a short video to open."
+            >
+              <LifeCalendarPanel lang={lang} defaultDob={defaultDob} onNotify={onNotify} />
+            </PremiumGate>
+          )}
+          {tool === 'biorhythm' && (
+            <PremiumGate
+              lang={lang}
+              featureKey="biorhythm"
+              compact
+              titleBn="বায়োরিদম চক্র গ্রাফ"
+              titleEn="Biorhythm Cycle Chart"
+              descriptionBn="শারীরিক, মানসিক ও বুদ্ধিবৃত্তিক শক্তির ২৯ দিনের ইন্টার‍্যাক্টিভ গ্রাফ ও পরবর্তী শীর্ষ দিন দেখুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Explore your 29-day physical, emotional, and intellectual wave chart with next peak dates. Watch a short video to open."
+            >
+              <BiorhythmPanel lang={lang} defaultDob={defaultDob} />
+            </PremiumGate>
+          )}
+          {tool === 'lifeExpectancy' && (
+            <PremiumGate
+              lang={lang}
+              featureKey="life_expectancy"
+              compact
+              titleBn="বৈশ্বিক গড় আয়ু ও জীবন-অগ্রগতি"
+              titleEn="Global Life Expectancy Estimator"
+              descriptionBn="বিশ্বের ৩২টি দেশের WHO ভিত্তিক গড় আয়ু অনুযায়ী আপনার জীবন-অগ্রগতি ও বাকি সপ্তাহ/মাস হিসাব করুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Estimate life progress and remaining weeks using WHO baselines across 32 countries. Watch a short video to open."
+            >
+              <LifeExpectancyPanel lang={lang} defaultDob={defaultDob} />
+            </PremiumGate>
+          )}
+          {tool === 'anniversary' && (
+            <PremiumGate
+              lang={lang}
+              featureKey="anniversary"
+              compact
+              titleBn="বিবাহবার্ষিকী ও সম্পর্কের মাইলফলক"
+              titleEn="Anniversary & Gift Milestones"
+              descriptionBn="মোট একসাথে দিন, ঐতিহ্যবাহী ও আধুনিক উপহারের থিম এবং ১০০/১০০০/১০০০০ দিনের তারিখ জানুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Track days together, traditional & modern anniversary gift themes, and special day milestones. Watch a short video to open."
+            >
+              <AnniversaryPanel lang={lang} />
+            </PremiumGate>
+          )}
+          {tool === 'luckyRepeats' && (
+            <PremiumGate
+              lang={lang}
+              featureKey="lucky_repeats"
+              compact
+              titleBn="গোল্ডেন বার্থডে ও জন্মবার পুনরাবৃত্তি"
+              titleEn="Golden Birthday & Weekday Repeats"
+              descriptionBn="আগামী ৩৫ বছরে ঠিক জন্মের দিনেই জন্মদিন কবে পড়বে, গোল্ডেন ও হাফ-বার্থডে জানুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Find your Golden Birthday, Half-Birthday, and exact birth-weekday matches for the next 35 years. Watch a short video to open."
+            >
+              <LuckyRepeatsPanel lang={lang} defaultDob={defaultDob} />
+            </PremiumGate>
+          )}
+          {tool === 'lifeReport' && (
+            <PremiumGate
+              lang={lang}
+              featureKey="life_report"
+              compact
+              titleBn="পূর্ণাঙ্গ লাইফ রিপোর্ট কার্ড (PDF/PNG)"
+              titleEn="Full Personal Life Report"
+              descriptionBn="বয়স, রাশি, জন্মফুল, চাঁদের দশা ও মহাজাগতিক হিসাব একসাথে প্রিন্ট বা PNG পোস্টার হিসেবে সেভ করুন। ভিডিও অ্যাড দেখে ওপেন করুন।"
+              descriptionEn="Export or print a polished personal life report combining zodiac, moon phase, cosmic stats & more. Watch a short video to open."
+            >
+              <LifeReportPanel
+                lang={lang}
+                defaultDob={defaultDob}
+                userProfile={userProfile}
+                onNotify={onNotify}
+              />
+            </PremiumGate>
           )}
         </div>
       </div>
