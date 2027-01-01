@@ -15,6 +15,7 @@ import {
   formatYMD,
   getWeekdayName,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
@@ -161,15 +162,19 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                 {diff.older === 'same'
                   ? t(lang, 'দুজনের জন্ম একই দিনে!', 'Both share the exact same birthday!')
                   : diff.older === 'first'
-                  ? t(
+                  ? t4(
                       lang,
                       `${label1} বড় (${label2} থেকে)`,
-                      `${label1} is older than ${label2}`
+                      `${label1} is older than ${label2}`,
+                      `${label1}, ${label2} से बड़े हैं`,
+                      `${label1} es mayor que ${label2}`
                     )
-                  : t(
+                  : t4(
                       lang,
                       `${label2} বড় (${label1} থেকে)`,
-                      `${label2} is older than ${label1}`
+                      `${label2} is older than ${label1}`,
+                      `${label2}, ${label1} से बड़े हैं`,
+                      `${label2} es mayor que ${label1}`
                     )}
               </div>
 
@@ -179,7 +184,7 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                     {toLocalDigits(diff.ymd.years, lang)}
                   </div>
                   <div className="text-sm sm:text-base text-slate-300 mt-2">
-                    {t(lang, 'বছর', diff.ymd.years === 1 ? 'Year' : 'Years')}
+                    {t4(lang, 'বছর', diff.ymd.years === 1 ? 'Year' : 'Years', 'वर्ष', diff.ymd.years === 1 ? 'Año' : 'Años')}
                   </div>
                 </div>
                 <div>
@@ -187,7 +192,7 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                     {toLocalDigits(diff.ymd.months, lang)}
                   </div>
                   <div className="text-sm sm:text-base text-slate-300 mt-2">
-                    {t(lang, 'মাস', diff.ymd.months === 1 ? 'Month' : 'Months')}
+                    {t4(lang, 'মাস', diff.ymd.months === 1 ? 'Month' : 'Months', 'महीने', diff.ymd.months === 1 ? 'Mes' : 'Meses')}
                   </div>
                 </div>
                 <div>
@@ -195,7 +200,7 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                     {toLocalDigits(diff.ymd.days, lang)}
                   </div>
                   <div className="text-sm sm:text-base text-slate-300 mt-2">
-                    {t(lang, 'দিন', diff.ymd.days === 1 ? 'Day' : 'Days')}
+                    {t4(lang, 'দিন', diff.ymd.days === 1 ? 'Day' : 'Days', 'दिन', diff.ymd.days === 1 ? 'Día' : 'Días')}
                   </div>
                 </div>
               </div>
@@ -249,9 +254,7 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                             <span>
                               {t(lang, 'রাশি:', 'Zodiac:')}{' '}
                               <strong className="font-medium text-slate-800">
-                                {lang === 'bn'
-                                  ? item.age.zodiac.nameBn
-                                  : item.age.zodiac.nameEn}
+                                {t(lang, item.age.zodiac.nameBn, item.age.zodiac.nameEn)}
                               </strong>
                             </span>
                             <span aria-hidden="true" className="text-slate-300">·</span>
@@ -292,25 +295,31 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                       {formatDisplayDate(doubleAge.date, lang)}
                     </div>
                     <p className="text-xs text-slate-600 mt-1.5 leading-relaxed tabular-nums">
-                      {t(
+                      {t4(
                         lang,
                         `এই দিনে বড়জনের বয়স (${toLocalDigits(doubleAge.olderAgeYears, 'bn')} বছর) ছোটজনের (${toLocalDigits(doubleAge.youngerAgeYears, 'bn')} বছর) ঠিক দ্বিগুণ${doubleAge.isPast ? ' ছিল' : ' হবে'}।`,
-                        `On this date the older person (${doubleAge.olderAgeYears} yrs) ${doubleAge.isPast ? 'was' : 'will be'} exactly 2× the younger person's age (${doubleAge.youngerAgeYears} yrs).`
+                        `On this date the older person (${doubleAge.olderAgeYears} yrs) ${doubleAge.isPast ? 'was' : 'will be'} exactly 2× the younger person's age (${doubleAge.youngerAgeYears} yrs).`,
+                        `इस दिन बड़े व्यक्ति की आयु (${doubleAge.olderAgeYears} वर्ष) छोटे की (${doubleAge.youngerAgeYears} वर्ष) ठीक दोगुनी ${doubleAge.isPast ? 'थी' : 'होगी'}।`,
+                        `En esta fecha la persona mayor (${doubleAge.olderAgeYears} años) ${doubleAge.isPast ? 'tenía' : 'tendrá'} exactamente el doble que la menor (${doubleAge.youngerAgeYears} años).`
                       )}
                     </p>
                     <div className="text-xs font-medium text-slate-500 mt-2 tabular-nums">
                       {doubleAge.daysFromToday === 0
                         ? t(lang, 'আজই সেই বিশেষ দিন!', 'That special day is today!')
                         : doubleAge.isPast
-                        ? t(
+                        ? t4(
                             lang,
                             `${formatNumber(Math.abs(doubleAge.daysFromToday), 'bn')} দিন আগে পার হয়েছে`,
-                            `${formatNumber(Math.abs(doubleAge.daysFromToday), 'en')} days ago`
+                            `${formatNumber(Math.abs(doubleAge.daysFromToday), 'en')} days ago`,
+                            `${formatNumber(Math.abs(doubleAge.daysFromToday), 'hi')} दिन पहले बीत चुका`,
+                            `Hace ${formatNumber(Math.abs(doubleAge.daysFromToday), 'es')} días`
                           )
-                        : t(
+                        : t4(
                             lang,
                             `${formatNumber(doubleAge.daysFromToday, 'bn')} দিন বাকি`,
-                            `In ${formatNumber(doubleAge.daysFromToday, 'en')} days`
+                            `In ${formatNumber(doubleAge.daysFromToday, 'en')} days`,
+                            `${formatNumber(doubleAge.daysFromToday, 'hi')} दिन शेष`,
+                            `En ${formatNumber(doubleAge.daysFromToday, 'es')} días`
                           )}
                     </div>
                   </div>
@@ -322,10 +331,12 @@ export function AgeDifferenceView({ lang, defaultFirstDob }: AgeDifferenceViewPr
                       {t(lang, 'দুজনের সম্মিলিত বয়স', 'Combined age')}
                     </div>
                     <div className="text-xl font-bold text-slate-900 mt-2 tabular-nums">
-                      {t(
+                      {t4(
                         lang,
                         `${formatNumber(combined.approxYears, 'bn')} বছর ${formatNumber(combined.remDays, 'bn')} দিন`,
-                        `${formatNumber(combined.approxYears, 'en')} yrs ${formatNumber(combined.remDays, 'en')} days`
+                        `${formatNumber(combined.approxYears, 'en')} yrs ${formatNumber(combined.remDays, 'en')} days`,
+                        `${formatNumber(combined.approxYears, 'hi')} वर्ष ${formatNumber(combined.remDays, 'hi')} दिन`,
+                        `${formatNumber(combined.approxYears, 'es')} años ${formatNumber(combined.remDays, 'es')} días`
                       )}
                     </div>
                     <div className="text-xs text-slate-600 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">

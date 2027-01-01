@@ -61,11 +61,11 @@ export function findNextBioPeak(dob: Date, fromDate: Date, period: number): { da
 }
 
 export function getBioStatusLabel(val: number, lang: Lang): string {
-  if (val >= 65) return lang === 'bn' ? 'শীর্ষ শক্তি' : 'Peak';
-  if (val >= 15) return lang === 'bn' ? 'উচ্চ / সক্রিয়' : 'High';
-  if (val > -15) return lang === 'bn' ? 'সন্ধিক্ষণ (সতর্ক)' : 'Critical';
-  if (val > -65) return lang === 'bn' ? 'নিম্ন / বিশ্রাম' : 'Low';
-  return lang === 'bn' ? 'পুনরুদ্ধার সময়' : 'Recharge';
+  if (val >= 65) return lang === 'bn' ? 'শীর্ষ শক্তি' : lang === 'hi' ? 'शीर्ष ऊर्जा' : lang === 'es' ? 'Pico' : 'Peak';
+  if (val >= 15) return lang === 'bn' ? 'উচ্চ / সক্রিয়' : lang === 'hi' ? 'उच्च / सक्रिय' : lang === 'es' ? 'Alto' : 'High';
+  if (val > -15) return lang === 'bn' ? 'সন্ধিক্ষণ (সতর্ক)' : lang === 'hi' ? 'महत्वपूर्ण' : lang === 'es' ? 'Crítico' : 'Critical';
+  if (val > -65) return lang === 'bn' ? 'নিম্ন / বিশ্রাম' : lang === 'hi' ? 'कम / विश्राम' : lang === 'es' ? 'Bajo' : 'Low';
+  return lang === 'bn' ? 'পুনরুদ্ধার সময়' : lang === 'hi' ? 'पुनर्प्राप्ति' : lang === 'es' ? 'Recarga' : 'Recharge';
 }
 
 /* -------------------------------------------------------------------------- */

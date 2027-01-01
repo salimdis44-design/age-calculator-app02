@@ -57,6 +57,7 @@ import {
   formatYMD,
   getWeekdayName,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
@@ -110,32 +111,52 @@ const FAQ_ITEMS = [
   {
     qBn: 'লিপ ইয়ারে (২৯ ফেব্রুয়ারি) জন্ম হলে বয়স ও জন্মদিন কীভাবে হিসাব হয়?',
     qEn: 'How are leap year (Feb 29) birthdays calculated?',
+    qHi: 'लीप वर्ष (29 फरवरी) के जन्मदिन की गणना कैसे की जाती है?',
+    qEs: '¿Cómo se calculan los cumpleaños en año bisiesto (29 de febrero)?',
     aBn: 'যে বছরগুলোতে ২৯ ফেব্রুয়ারি নেই, সেসব বছরে পরবর্তী জন্মদিনের হিসাব ২৮ ফেব্রুয়ারি ধরে নিখুঁতভাবে দেখানো হয়। মোট দিন ও সপ্তাহ হিসাবের সময় প্রতিটি লিপ ইয়ারের বাড়তি দিন ধরা হয়।',
     aEn: 'In non-leap years, Feb 29 birthdays safely clamp to Feb 28 for countdowns and upcoming lists. Total days and weeks always include every leap day.',
+    aHi: 'गैर-लीप वर्षों में 29 फरवरी के जन्मदिन काउंटडाउन के लिए 28 फरवरी पर सुरक्षित रूप से गणना किए जाते हैं। कुल दिनों और सप्ताहों में हर लीप दिन शामिल रहता है।',
+    aEs: 'En años no bisiestos, los cumpleaños del 29 de febrero se ajustan al 28 de febrero para las cuentas regresivas. El total de días y semanas siempre incluye cada día bisiesto.',
   },
   {
     qBn: 'বাংলা ও হিজরি তারিখ কি স্থানীয় চাঁদ দেখার সাথে হুবহু মিলবে?',
     qEn: 'How accurate are the Bangla and Hijri calendar dates?',
+    qHi: 'बांग्ला और हिजरी कैलेंडर तिथियाँ कितनी सटीक हैं?',
+    qEs: '¿Qué tan precisas son las fechas de los calendarios bengalí e hijri?',
     aBn: 'বাংলা তারিখ বাংলা একাডেমির ২০১৯ সালের সংশোধিত বর্ষপঞ্জি (পহেলা বৈশাখ ১৪ এপ্রিল) অনুযায়ী সঠিক। হিজরি তারিখ উম্মুল কুরা হিসাবের ভিত্তিতে আনুমানিক—স্থানীয় চাঁদ দেখার ওপর ভিত্তি করে ±১ দিন পার্থক্য হতে পারে।',
     aEn: 'Bangla dates follow the revised 2019 Bangla Academy calendar (Pohela Boishakh = April 14). Hijri dates use the Umm al-Qura calculation and may vary ±1 day depending on local moon sighting.',
+    aHi: 'बांग्ला तिथियाँ संशोधित 2019 बांग्ला अकादमी कैलेंडर के अनुसार हैं। हिजरी तिथियाँ उम्म अल-क़ुरा गणना पर आधारित अनुमानित हैं और स्थानीय चाँद दिखने पर ±1 दिन भिन्न हो सकती हैं।',
+    aEs: 'Las fechas bengalíes siguen el calendario revisado de 2019. Las fechas hijri usan el cálculo Umm al-Qura y pueden variar ±1 día según el avistamiento local de la luna.',
   },
   {
     qBn: 'জন্মদিন বা ইভেন্টের রিমাইন্ডার কীভাবে কাজ করে?',
     qEn: 'How do birthday and event reminders work?',
+    qHi: 'जन्मदिन और इवेंट रिमाइंडर कैसे काम करते हैं?',
+    qEs: '¿Cómo funcionan los recordatorios de cumpleaños y eventos?',
     aBn: 'ওয়েব/PWA ব্যবহারকারীরা "আমার তারিখ" ট্যাবের প্রতিটি কার্ডে থাকা রিমাইন্ডার (.ics) বাটনে চাপ দিয়ে Google বা Apple Calendar-এ ৭ দিন, ১ দিন আগে ও সেদিনের অ্যালার্ম যুক্ত করতে পারবেন। আর অ্যান্ড্রয়েড APK-তে লোকাল নোটিফিকেশন সাপোর্ট যুক্ত আছে।',
     aEn: 'On web/PWA, tap the .ics button on any saved card to import 7-day, 1-day, and same-day alarms into Google or Apple Calendar. Native Android APK builds also wire local notifications.',
+    aHi: 'वेब/PWA पर किसी भी सहेजे गए कार्ड पर .ics बटन टैप करके Google या Apple Calendar में 7 दिन, 1 दिन और उसी दिन का अलार्म जोड़ें। Android ऐप में लोकल नोटिफिकेशन भी उपलब्ध हैं।',
+    aEs: 'En web/PWA, toca el botón .ics en cualquier tarjeta guardada para importar alarmas de 7 días, 1 día y del mismo día a Google o Apple Calendar. La app de Android también incluye notificaciones locales.',
   },
   {
     qBn: 'আমার সেভ করা তারিখগুলো কোথায় সংরক্ষিত থাকে?',
     qEn: 'Where are my saved dates stored?',
+    qHi: 'मेरी सहेजी गई तिथियाँ कहाँ संग्रहीत होती हैं?',
+    qEs: '¿Dónde se guardan mis fechas?',
     aBn: 'আপনার সব জন্মদিন, ইভেন্ট, প্রোফাইল ও সাম্প্রতিক হিসাব কেবল আপনার নিজের ফোনের ব্রাউজার/অ্যাপে (Local Storage) সংরক্ষিত থাকে—কোনো সার্ভারে পাঠানো হয় না। ফোন বদলানোর আগে "ব্যাকআপ" ফাইল ডাউনলোড করে রাখা ভালো।',
     aEn: 'Everything is stored locally on your device only—never sent to any server. Remember to export a JSON backup before switching phones or clearing browser data.',
+    aHi: 'आपकी सभी तिथियाँ और डेटा केवल आपके डिवाइस के लोकल स्टोरेज में सुरक्षित रहते हैं—किसी सर्वर पर नहीं भेजे जाते। फ़ोन बदलने से पहले JSON बैकअप डाउनलोड करें।',
+    aEs: 'Todo se guarda únicamente en tu dispositivo y nunca se envía a ningún servidor. Recuerda exportar una copia de seguridad JSON antes de cambiar de teléfono.',
   },
   {
     qBn: 'গর্ভকালীন (EDD) হিসাব কি চিকিৎসা পরামর্শের বিকল্প?',
     qEn: 'Is the Pregnancy EDD calculator medical advice?',
+    qHi: 'क्या गर्भावस्था (EDD) कैलकुलेटर चिकित्सा सलाह है?',
+    qEs: '¿La calculadora de fecha probable de parto (EDD) es consejo médico?',
     aBn: 'না। এটি কেবল সাধারণ গাণিতিক নিয়ম (Naegele’s rule) অনুযায়ী আনুমানিক সময় জানায়। প্রকৃত তারিখ ও যেকোনো স্বাস্থ্যগত বিষয়ে অবশ্যই চিকিৎসকের পরামর্শ ও আল্ট্রাসনোগ্রাম রিপোর্ট অনুসরণ করুন।',
     aEn: 'No. It provides an estimate based on standard cycle math (Naegele’s rule). Always consult a qualified doctor and ultrasound reports for accurate care.',
+    aHi: 'नहीं। यह केवल सामान्य गणितीय नियम (Naegele’s rule) के आधार पर अनुमान देता है। सटीक जानकारी और देखभाल के लिए हमेशा योग्य डॉक्टर से सलाह लें।',
+    aEs: 'No. Ofrece una estimación basada en la regla matemática estándar (regla de Naegele). Consulta siempre a un médico y tus ecografías.',
   },
 ];
 
@@ -269,7 +290,7 @@ export function DrawerToolsModal({
   return (
     <section
       role="region"
-      aria-label={lang === 'bn' ? meta.titleBn : meta.titleEn}
+      aria-label={t(lang, meta.titleBn, meta.titleEn)}
       className={`fixed inset-x-0 top-0 z-[45] bg-[#F4F7FA] dark:bg-[#0D1A28] flex flex-col animate-panel ${
         hasNativeBanner ? 'subpage-offset-banner' : 'bottom-[60px] md:bottom-0'
       }`}
@@ -286,7 +307,7 @@ export function DrawerToolsModal({
         </button>
         <HeaderIcon className="w-5 h-5 text-sky-200 shrink-0" />
         <h2 className="text-base sm:text-lg font-bold truncate flex-1">
-          {lang === 'bn' ? meta.titleBn : meta.titleEn}
+          {t(lang, meta.titleBn, meta.titleEn)}
         </h2>
         <button
           type="button"
@@ -777,6 +798,8 @@ function ServiceLengthPanel({
                 : `${formatCompactBirthday(calc.nextBirthday.date, lang)} (${t(
                     lang,
                     `${toLocalDigits(calc.nextBirthday.daysRemaining, 'bn')} দিন`,
+                    `${calc.nextBirthday.daysRemaining}d`,
+                    `${calc.nextBirthday.daysRemaining} दिन`,
                     `${calc.nextBirthday.daysRemaining}d`
                   )})`}
             </strong>
@@ -858,12 +881,16 @@ function PregnancyEDDPanel({ lang, todayStr }: { lang: Lang; todayStr: string })
                 ? t(
                     lang,
                     `${toLocalDigits(res.remainingDays, 'bn')} দিন পেরিয়েছে`,
-                    `${res.remainingDays} days past due`
+                    `${res.remainingDays} days past due`,
+                    `${res.remainingDays} दिन अधिक हो चुके`,
+                    `${res.remainingDays} días de retraso`
                   )
                 : t(
                     lang,
                     `${toLocalDigits(res.remainingDays, 'bn')} দিন বাকি`,
-                    `${res.remainingDays} days remaining`
+                    `${res.remainingDays} days remaining`,
+                    `${res.remainingDays} दिन शेष`,
+                    `faltan ${res.remainingDays} días`
                   )}
             </div>
           </div>
@@ -875,7 +902,9 @@ function PregnancyEDDPanel({ lang, todayStr }: { lang: Lang; todayStr: string })
                 {t(
                   lang,
                   `${toLocalDigits(res.weeks, 'bn')} সপ্তাহ ${toLocalDigits(res.days, 'bn')} দিন`,
-                  `${res.weeks}w ${res.days}d`
+                  `${res.weeks}w ${res.days}d`,
+                  `${res.weeks} स. ${res.days} दि.`,
+                  `${res.weeks}s ${res.days}d`
                 )}
               </div>
             </div>
@@ -986,6 +1015,8 @@ function WorldTimePanel({ lang }: { lang: Lang }) {
     return t(
       lang,
       `স্থানীয় সময় থেকে ${sign}${toLocalDigits(hStr, 'bn')} ঘণ্টা`,
+      `${sign}${hStr}h vs local`,
+      `स्थानीय से ${sign}${hStr} घंटे`,
       `${sign}${hStr}h vs local`
     );
   };
@@ -1077,7 +1108,7 @@ function FaqPanel({ lang }: { lang: Lang }) {
               className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer"
             >
               <span className="text-sm font-semibold text-slate-900">
-                {lang === 'bn' ? item.qBn : item.qEn}
+                {t4(lang, item.qBn, item.qEn, item.qHi, item.qEs)}
               </span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
@@ -1087,7 +1118,7 @@ function FaqPanel({ lang }: { lang: Lang }) {
             </button>
             {isOpen && (
               <div className="px-4 pb-3.5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-200/60 pt-2.5">
-                {lang === 'bn' ? item.aBn : item.aEn}
+                {t4(lang, item.aBn, item.aEn, item.aHi, item.aEs)}
               </div>
             )}
           </div>

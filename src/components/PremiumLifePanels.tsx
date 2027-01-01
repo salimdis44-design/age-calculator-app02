@@ -18,6 +18,7 @@ import {
   formatCompactBirthday,
   formatNumber,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
@@ -77,20 +78,30 @@ export function LifeCalendarPanel({
 
     // Header
     ctx.fillStyle = '#0A3154';
-    ctx.font = '700 18px Inter, system-ui, sans-serif';
+    ctx.font = '700 18px Inter, "Noto Sans Bengali", "Noto Sans Devanagari", system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(
-      lang === 'bn' ? `জীবনের ${toLocalDigits(lifespan, 'bn')} বছরের গ্রিড` : `Your ${lifespan}-Year Life in Weeks`,
+      t4(
+        lang,
+        `জীবনের ${toLocalDigits(lifespan, 'bn')} বছরের গ্রিড`,
+        `Your ${lifespan}-Year Life in Weeks`,
+        `आपका ${lifespan} वर्षों का जीवन (सप्ताहों में)`,
+        `Tu vida de ${lifespan} años en semanas`
+      ),
       padX,
       30
     );
 
     ctx.fillStyle = '#475569';
-    ctx.font = '500 11px Inter, system-ui, sans-serif';
+    ctx.font = '500 11px Inter, "Noto Sans Bengali", "Noto Sans Devanagari", system-ui, sans-serif';
     ctx.fillText(
-      lang === 'bn'
-        ? `${toLocalDigits(stats.weeksLived, 'bn')} সপ্তাহ পার · ${toLocalDigits(stats.weeksLeft, 'bn')} সপ্তাহ বাকি (${toLocalDigits(stats.percent, 'bn')}%)`
-        : `${stats.weeksLived.toLocaleString()} weeks lived · ${stats.weeksLeft.toLocaleString()} remaining (${stats.percent}%)`,
+      t4(
+        lang,
+        `${toLocalDigits(stats.weeksLived, 'bn')} সপ্তাহ পার · ${toLocalDigits(stats.weeksLeft, 'bn')} সপ্তাহ বাকি (${toLocalDigits(stats.percent, 'bn')}%)`,
+        `${stats.weeksLived.toLocaleString()} weeks lived · ${stats.weeksLeft.toLocaleString()} remaining (${stats.percent}%)`,
+        `${stats.weeksLived.toLocaleString()} सप्ताह बीते · ${stats.weeksLeft.toLocaleString()} शेष (${stats.percent}%)`,
+        `${stats.weeksLived.toLocaleString()} semanas vividas · ${stats.weeksLeft.toLocaleString()} restantes (${stats.percent}%)`
+      ),
       padX,
       49
     );
@@ -131,17 +142,17 @@ export function LifeCalendarPanel({
     ctx.fillStyle = '#0D3E6A';
     ctx.fillRect(padX, fy - 7, 8, 8);
     ctx.fillStyle = '#334155';
-    ctx.fillText(lang === 'bn' ? 'পার হওয়া সপ্তাহ' : 'Lived', padX + 12, fy);
+    ctx.fillText(t4(lang, 'পার হওয়া সপ্তাহ', 'Lived', 'बीते सप्ताह', 'Vividas'), padX + 12, fy);
 
     ctx.fillStyle = '#D97706';
     ctx.fillRect(padX + 95, fy - 7, 8, 8);
     ctx.fillStyle = '#334155';
-    ctx.fillText(lang === 'bn' ? 'বর্তমান সপ্তাহ' : 'Current', padX + 107, fy);
+    ctx.fillText(t4(lang, 'বর্তমান সপ্তাহ', 'Current', 'वर्तमान', 'Actual'), padX + 107, fy);
 
     ctx.fillStyle = '#E2E8F0';
     ctx.fillRect(padX + 185, fy - 7, 8, 8);
     ctx.fillStyle = '#334155';
-    ctx.fillText(lang === 'bn' ? 'বাকি সপ্তাহ' : 'Remaining', padX + 197, fy);
+    ctx.fillText(t4(lang, 'বাকি সপ্তাহ', 'Remaining', 'शेष सप्ताह', 'Restantes'), padX + 197, fy);
   }, [stats, lifespan, lang]);
 
   const handleDownload = () => {
@@ -215,7 +226,13 @@ export function LifeCalendarPanel({
                 {toLocalDigits(stats.percent, lang)}%
               </div>
               <div className="text-[10px] text-slate-500">
-                {t(lang, `${toLocalDigits(lifespan, 'bn')} বছরের`, `of ${lifespan} yrs`)}
+                {t(
+                  lang,
+                  `${toLocalDigits(lifespan, 'bn')} বছরের`,
+                  `of ${lifespan} yrs`,
+                  `${lifespan} वर्ष में`,
+                  `de ${lifespan} años`
+                )}
               </div>
             </div>
           </div>
@@ -536,7 +553,9 @@ export function LifeExpectancyPanel({
                 {t(
                   lang,
                   `গড় আয়ু: ${toLocalDigits(result.expectedYears, 'bn')} বছর`,
-                  `Avg: ${result.expectedYears} yrs`
+                  `Avg: ${result.expectedYears} yrs`,
+                  `औसत: ${result.expectedYears} वर्ष`,
+                  `Promedio: ${result.expectedYears} años`
                 )}
               </span>
             </div>
@@ -547,7 +566,9 @@ export function LifeExpectancyPanel({
                 : t(
                     lang,
                     `আনুমানিক ${toLocalDigits(result.remainingYears, 'bn')} বছর বাকি`,
-                    `~${result.remainingYears} years remaining`
+                    `~${result.remainingYears} years remaining`,
+                    `~${result.remainingYears} वर्ष शेष`,
+                    `~${result.remainingYears} años restantes`
                   )}
             </div>
 
@@ -562,14 +583,18 @@ export function LifeExpectancyPanel({
                 {t(
                   lang,
                   `${toLocalDigits(result.percent, 'bn')}% সম্পন্ন`,
-                  `${result.percent}% of average`
+                  `${result.percent}% of average`,
+                  `औसत का ${result.percent}%`,
+                  `${result.percent}% del promedio`
                 )}
               </span>
               <span>
                 {t(
                   lang,
                   `আনুমানিক সাল: ${toLocalDigits(result.targetYear, 'bn')}`,
-                  `Est. year: ${result.targetYear}`
+                  `Est. year: ${result.targetYear}`,
+                  `अनुमानित वर्ष: ${result.targetYear}`,
+                  `Año est.: ${result.targetYear}`
                 )}
               </span>
             </div>

@@ -16,6 +16,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { ExitConfirmModal } from './components/ExitConfirmModal';
 import {
+  AccentTheme,
   CalcMode,
   DrawerToolId,
   FontScale,
@@ -31,7 +32,7 @@ import {
   VisaTrip,
 } from './types';
 import { getTodayDate, parseLocalDate, toDateInputValue } from './utils/ageCalc';
-import { t, toLocalDigits } from './utils/i18n';
+import { LANG_OPTIONS, t, toLocalDigits } from './utils/i18n';
 import {
   initAdMob,
   markAppBackgrounded,
@@ -50,6 +51,7 @@ const STORAGE_KEYS = {
   dob: 'boyosh_khata_dob',
   birthdays: 'boyosh_khata_birthdays',
   theme: 'boyosh_khata_theme',
+  accent: 'boyosh_khata_accent',
   font: 'boyosh_khata_font',
   history: 'boyosh_khata_history',
   lastBackup: 'boyosh_khata_last_backup',
@@ -81,14 +83,21 @@ function readStorage<T>(key: string, fallback: T): T {
 export default function App() {
   const [lang, setLang] = useState<Lang>(() => {
     const saved = readStorage<Lang | null>(STORAGE_KEYS.lang, null);
-    if (saved === 'bn' || saved === 'en') return saved;
+    if (saved === 'bn' || saved === 'en' || saved === 'hi' || saved === 'es') return saved;
     const browserLang =
       typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : '';
-    return browserLang.startsWith('bn') ? 'bn' : 'en';
+    if (browserLang.startsWith('bn')) return 'bn';
+    if (browserLang.startsWith('hi')) return 'hi';
+    if (browserLang.startsWith('es')) return 'es';
+    return 'en';
   });
   const [theme, setTheme] = useState<ThemeMode>(() =>
     readStorage<ThemeMode>(STORAGE_KEYS.theme, 'light') === 'dark' ? 'dark' : 'light'
   );
+  const [accentTheme, setAccentTheme] = useState<AccentTheme>(() => {
+    const saved = readStorage<string>(STORAGE_KEYS.accent, 'navy');
+    return saved === 'emerald' || saved === 'indigo' || saved === 'sunset' ? saved : 'navy';
+  });
   const [fontScale, setFontScale] = useState<FontScale>(() =>
     readStorage<FontScale>(STORAGE_KEYS.font, 'normal') === 'large' ? 'large' : 'normal'
   );
@@ -166,6 +175,23 @@ export default function App() {
       // Ignore storage errors
     }
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.accent, JSON.stringify(accentTheme));
+      document.documentElement.dataset.accent = accentTheme;
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      const colors: Record<AccentTheme, string> = {
+        navy: '#0d3e6a',
+        emerald: '#047857',
+        indigo: '#3730a3',
+        sunset: '#9a3412',
+      };
+      if (metaTheme) metaTheme.setAttribute('content', colors[accentTheme]);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [accentTheme]);
 
   useEffect(() => {
     try {
@@ -622,7 +648,9 @@ export default function App() {
       t(
         lang,
         `${entry.name} সংরক্ষিত হয়েছে`,
-        `Saved ${entry.name} to My Dates`
+        `Saved ${entry.name} to My Dates`,
+        `${entry.name} मेरी तारीखों में सहेजा गया`,
+        `Se guardó ${entry.name} en Mis Fechas`
       )
     );
   };
@@ -685,7 +713,9 @@ export default function App() {
         t(
           lang,
           `${toLocalDigits(fresh.length, 'bn')}টি নতুন তারিখ রিস্টোর হয়েছে`,
-          `Restored ${fresh.length} new date(s)`
+          `Restored ${fresh.length} new date(s)`,
+          `${fresh.length} नई तारीख़ें पुनर्स्थापित की गईं`,
+          `Se restauraron ${fresh.length} fecha(s) nueva(s)`
         )
       );
       return [...fresh, ...prev];
@@ -731,32 +761,27 @@ export default function App() {
 
   const navItems: Array<{
     id: TabId;
-    labelBn: string;
-    labelEn: string;
+    labels: Record<Lang, string>;
     Icon: typeof Calculator;
   }> = [
     {
       id: 'calculator',
-      labelBn: 'ক্যালকুলেটর',
-      labelEn: 'Calculator',
+      labels: { bn: 'ক্যালকুলেটর', en: 'Calculator', hi: 'कैलकुलेटर', es: 'Calcular' },
       Icon: Calculator,
     },
     {
       id: 'dates',
-      labelBn: 'আমার তারিখ',
-      labelEn: 'My Dates',
+      labels: { bn: 'আমার তারিখ', en: 'My Dates', hi: 'मेरी तारीखें', es: 'Mis Fechas' },
       Icon: ClipboardList,
     },
     {
       id: 'famous',
-      labelBn: 'বিখ্যাত',
-      labelEn: 'Famous',
+      labels: { bn: 'বিখ্যাত', en: 'Famous', hi: 'प्रसिद्ध', es: 'Famosos' },
       Icon: Cake,
     },
     {
       id: 'facts',
-      labelBn: 'মজার তথ্য',
-      labelEn: 'Facts',
+      labels: { bn: 'মজার তথ্য', en: 'Facts', hi: 'रोचक तथ्य', es: 'Datos' },
       Icon: BookOpen,
     },
   ];
@@ -819,7 +844,7 @@ export default function App() {
                     isActive ? 'text-white' : 'text-sky-200/80 hover:text-white'
                   }`}
                 >
-                  {lang === 'bn' ? item.labelBn : item.labelEn}
+                  {item.labels[lang]}
                   {item.id === 'dates' && birthdays.length > 0 && (
                     <span className="ml-1.5 text-xs text-sky-200 tabular-nums">
                       ({toLocalDigits(birthdays.length, lang)})
@@ -867,13 +892,18 @@ export default function App() {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setLang((prev) => (prev === 'bn' ? 'en' : 'bn'))}
-              className="min-h-[32px] px-2.5 sm:px-3.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            <select
+              aria-label={t(lang, 'ভাষা নির্বাচন করুন', 'Select language')}
+              value={lang}
+              onChange={(e) => setLang(e.target.value as Lang)}
+              className="min-h-[32px] px-2 sm:px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors cursor-pointer focus:outline-none [&>option]:bg-slate-900 [&>option]:text-white"
             >
-              {lang === 'bn' ? 'EN' : 'বাং'}
-            </button>
+              {LANG_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.short}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </header>
@@ -982,13 +1012,17 @@ export default function App() {
                   }
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-                  isActive ? 'text-white bg-navy-900/50' : 'text-sky-200/80'
+                className={`relative h-full min-h-[44px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                  isActive ? 'text-white bg-navy-900/45' : 'text-sky-100/75 hover:text-white'
                 }`}
               >
-                <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.75} />
-                <span className="text-[11px] font-medium leading-none whitespace-nowrap">
-                  {lang === 'bn' ? item.labelBn : item.labelEn}
+                {isActive && <span aria-hidden="true" className="nav-active-indicator" />}
+                <Icon
+                  className={`w-5 h-5 transition-transform duration-200 ${isActive ? 'scale-110' : ''}`}
+                  strokeWidth={isActive ? 2.4 : 1.75}
+                />
+                <span className={`text-[11px] leading-none whitespace-nowrap ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                  {item.labels[lang]}
                 </span>
               </button>
             );
@@ -1055,6 +1089,8 @@ export default function App() {
         onChangeLang={setLang}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        accentTheme={accentTheme}
+        onChangeAccent={setAccentTheme}
         fontScale={fontScale}
         onToggleFontScale={() =>
           setFontScale((prev) => (prev === 'normal' ? 'large' : 'normal'))

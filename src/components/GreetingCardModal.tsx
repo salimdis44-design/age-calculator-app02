@@ -17,7 +17,7 @@ import {
 import { Lang } from '../types';
 import { WISH_CATEGORIES, WishCategory, getWishesForCategory } from '../data/wishes';
 import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
-import { t } from '../utils/i18n';
+import { t, t4 } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
 import {
   CARD_OCCASIONS,
@@ -112,7 +112,7 @@ export function GreetingCardModal({
 
       let qrCanvas: HTMLCanvasElement | null = null;
       if (cardFormat === 'story' && showQr) {
-        const cleanName = recipientName.trim() || (lang === 'bn' ? 'প্রিয়জন' : 'Dear Friend');
+        const cleanName = recipientName.trim() || t4(lang, 'প্রিয়জন', 'Dear Friend', 'प्रिय मित्र', 'Querido amigo');
         const origin =
           typeof window !== 'undefined' ? window.location.origin : 'https://age-calculator.app';
         const qrPayload = `${origin}/?name=${encodeURIComponent(cleanName)}${
@@ -383,7 +383,7 @@ export function GreetingCardModal({
                       className="text-[11px] font-bold leading-tight mt-2 truncate"
                       style={{ color: th.previewText }}
                     >
-                      {lang === 'bn' ? th.labelBn : th.labelEn}
+                      {t4(lang, th.labelBn, th.labelEn, th.labelHi, th.labelEs)}
                     </span>
                   </button>
                 );
@@ -432,7 +432,7 @@ export function GreetingCardModal({
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {lang === 'bn' ? o.labelBn : o.labelEn}
+                    {t4(lang, o.labelBn, o.labelEn, o.labelHi, o.labelEs)}
                   </button>
                 );
               })}
@@ -548,7 +548,7 @@ export function GreetingCardModal({
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {lang === 'bn' ? cat.labelBn : cat.labelEn}
+                    {t4(lang, cat.labelBn, cat.labelEn, cat.labelHi, cat.labelEs)}
                   </button>
                 );
               })}

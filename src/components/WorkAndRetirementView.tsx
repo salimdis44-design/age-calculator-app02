@@ -16,6 +16,7 @@ import {
   formatYMD,
   getWeekdayName,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
@@ -26,10 +27,10 @@ interface WorkAndRetirementViewProps {
 }
 
 const WEEKEND_OPTIONS = [
-  { id: 'intl', labelBn: 'শনি–রবি (বিশ্বব্যাপী)', labelEn: 'Sat–Sun (Global)', days: [6, 0] },
-  { id: 'friSat', labelBn: 'শুক্র–শনি (মধ্যপ্রাচ্য / বিডি)', labelEn: 'Fri–Sat (MENA / BD)', days: [5, 6] },
-  { id: 'fri', labelBn: 'শুধু শুক্রবার', labelEn: 'Friday only', days: [5] },
-  { id: 'sun', labelBn: 'শুধু রবিবার', labelEn: 'Sunday only', days: [0] },
+  { id: 'intl', labelBn: 'শনি–রবি (বিশ্বব্যাপী)', labelEn: 'Sat–Sun (Global)', labelHi: 'शनि–रवि (वैश्विक)', labelEs: 'Sáb–Dom (Global)', days: [6, 0] },
+  { id: 'friSat', labelBn: 'শুক্র–শনি (মধ্যপ্রাচ্য / বিডি)', labelEn: 'Fri–Sat (MENA / BD)', labelHi: 'शुक्र–शनि (MENA / BD)', labelEs: 'Vie–Sáb (MENA / BD)', days: [5, 6] },
+  { id: 'fri', labelBn: 'শুধু শুক্রবার', labelEn: 'Friday only', labelHi: 'केवल शुक्रवार', labelEs: 'Solo viernes', days: [5] },
+  { id: 'sun', labelBn: 'শুধু রবিবার', labelEn: 'Sunday only', labelHi: 'केवल रविवार', labelEs: 'Solo domingo', days: [0] },
 ];
 
 export function WorkAndRetirementView({
@@ -100,11 +101,11 @@ export function WorkAndRetirementView({
               </div>
               <div className="flex flex-wrap gap-2 mb-3">
                 {[
-                  { age: 59, bn: '৫৯ (সরকারি/SA)', en: '59 (SA / Govt)' },
-                  { age: 60, bn: '৬০ (সাধারণ)', en: '60 (Common)' },
-                  { age: 62, bn: '৬২ (আগাম)', en: '62 (Early)' },
-                  { age: 65, bn: '৬৫ (বৈশ্বিক)', en: '65 (Global)' },
-                  { age: 67, bn: '৬৭ (পূর্ণ/EU·US)', en: '67 (Full EU/US)' },
+                  { age: 59, bn: '৫৯ (সরকারি/SA)', en: '59 (SA / Govt)', hi: '59 (सरकारी/SA)', es: '59 (Gobierno/SA)' },
+                  { age: 60, bn: '৬০ (সাধারণ)', en: '60 (Common)', hi: '60 (सामान्य)', es: '60 (Común)' },
+                  { age: 62, bn: '৬২ (আগাম)', en: '62 (Early)', hi: '62 (जल्दी)', es: '62 (Anticipada)' },
+                  { age: 65, bn: '৬৫ (বৈশ্বিক)', en: '65 (Global)', hi: '65 (वैश्विक)', es: '65 (Global)' },
+                  { age: 67, bn: '৬৭ (পূর্ণ/EU·US)', en: '67 (Full EU/US)', hi: '67 (पूर्ण EU/US)', es: '67 (Completa EU/US)' },
                 ].map((preset) => (
                   <button
                     key={preset.age}
@@ -116,7 +117,7 @@ export function WorkAndRetirementView({
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {lang === 'bn' ? preset.bn : preset.en}
+                    {t4(lang, preset.bn, preset.en, preset.hi, preset.es)}
                   </button>
                 ))}
               </div>
@@ -165,7 +166,9 @@ export function WorkAndRetirementView({
                   {t(
                     lang,
                     `অবসরের পথ অতিক্রান্ত: ${toLocalDigits(retResult.progressPercent, 'bn')}%`,
-                    `Progress toward retirement: ${retResult.progressPercent}%`
+                    `Progress toward retirement: ${retResult.progressPercent}%`,
+                    `सेवानिवृत्ति की प्रगति: ${retResult.progressPercent}%`,
+                    `Progreso hacia la jubilación: ${retResult.progressPercent}%`
                   )}
                 </div>
               </div>
@@ -272,7 +275,7 @@ export function WorkAndRetirementView({
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {lang === 'bn' ? w.labelBn : w.labelEn}
+                    {t4(lang, w.labelBn, w.labelEn, w.labelHi, w.labelEs)}
                   </button>
                 ))}
               </div>

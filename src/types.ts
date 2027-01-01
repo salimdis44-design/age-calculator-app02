@@ -1,4 +1,4 @@
-export type Lang = 'bn' | 'en';
+export type Lang = 'bn' | 'en' | 'hi' | 'es';
 
 export type TabId = 'calculator' | 'dates' | 'famous' | 'facts';
 
@@ -9,6 +9,8 @@ export type RelationType = 'family' | 'friend' | 'colleague' | 'famous' | 'other
 export type EventType = 'birthday' | 'anniversary' | 'exam' | 'expiry' | 'baby' | 'other';
 
 export type ThemeMode = 'light' | 'dark';
+
+export type AccentTheme = 'navy' | 'emerald' | 'indigo' | 'sunset';
 
 export type FontScale = 'normal' | 'large';
 

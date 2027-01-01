@@ -1,5 +1,5 @@
 import { AgeResult, Lang } from '../types';
-import { formatDisplayDate, formatNumber, getWeekdayName, toLocalDigits } from './i18n';
+import { formatDisplayDate, formatNumber, getWeekdayName, t4, toLocalDigits } from './i18n';
 
 export function buildAgeShareText(
   result: AgeResult,
@@ -7,9 +7,7 @@ export function buildAgeShareText(
   personName?: string
 ): string {
   const nameLine = personName?.trim()
-    ? lang === 'bn'
-      ? `নাম: ${personName.trim()}\n`
-      : `Name: ${personName.trim()}\n`
+    ? `${t4(lang, 'নাম', 'Name', 'नाम', 'Nombre')}: ${personName.trim()}\n`
     : '';
 
   if (lang === 'bn') {
@@ -24,7 +22,31 @@ export function buildAgeShareText(
         : `${toLocalDigits(result.nextBirthday.daysRemaining, 'bn')} দিন বাকি`
     })
 বাংলা তারিখ: ${toLocalDigits(result.banglaDob.day, 'bn')} ${result.banglaDob.monthNameBn} ${toLocalDigits(result.banglaDob.year, 'bn')}
-— বয়স খাতা`;
+— বয়স ক্যালকুলেটর`;
+  }
+
+  if (lang === 'hi') {
+    return `${nameLine}जन्मतिथि: ${formatDisplayDate(result.dob, 'hi')} (${getWeekdayName(result.birthDayOfWeek, 'hi')})
+तारीख तक: ${formatDisplayDate(result.asOf, 'hi')}
+
+सटीक आयु: ${result.ymd.years} वर्ष, ${result.ymd.months} महीने, ${result.ymd.days} दिन
+कुल दिन: ${formatNumber(result.totalDays, 'hi')} दिन
+अगला जन्मदिन: ${formatDisplayDate(result.nextBirthday.date, 'hi')} (${
+      result.nextBirthday.isToday ? 'आज!' : `${result.nextBirthday.daysRemaining} दिन शेष`
+    })
+— आयु कैलकुलेटर`;
+  }
+
+  if (lang === 'es') {
+    return `${nameLine}Fecha de nacimiento: ${formatDisplayDate(result.dob, 'es')} (${getWeekdayName(result.birthDayOfWeek, 'es')})
+A fecha de: ${formatDisplayDate(result.asOf, 'es')}
+
+Edad exacta: ${result.ymd.years} años, ${result.ymd.months} meses, ${result.ymd.days} días
+Días totales: ${formatNumber(result.totalDays, 'es')} días
+Próximo cumpleaños: ${formatDisplayDate(result.nextBirthday.date, 'es')} (${
+      result.nextBirthday.isToday ? '¡Hoy!' : `faltan ${result.nextBirthday.daysRemaining} días`
+    })
+— Calculadora de Edad`;
   }
 
   return `${nameLine}Date of Birth: ${formatDisplayDate(result.dob, 'en')} (${getWeekdayName(result.birthDayOfWeek, 'en')})
@@ -36,7 +58,7 @@ Next Birthday: ${formatDisplayDate(result.nextBirthday.date, 'en')} (${
     result.nextBirthday.isToday ? 'Today!' : `${result.nextBirthday.daysRemaining} days left`
   })
 Bangla Date: ${result.banglaDob.day} ${result.banglaDob.monthNameEn} ${result.banglaDob.year}
-— Boyosh Khata`;
+— Age Calculator`;
 }
 
 /** Generate a clean, high-resolution downloadable PNG summary card */
@@ -66,21 +88,19 @@ export async function downloadAgeCardPng(
   roundRect(ctx, 48, 48, width - 96, height - 96, 20);
   ctx.fill();
 
-  const fontStack = '"Hind Siliguri", "Outfit", system-ui, sans-serif';
+  const fontStack = '"Noto Sans Bengali", "Noto Sans Devanagari", "Outfit", system-ui, sans-serif';
 
   // Brand mark
   ctx.fillStyle = '#BAE6FD';
   ctx.font = `600 22px ${fontStack}`;
-  ctx.fillText(lang === 'bn' ? 'বয়স খাতা' : 'Boyosh Khata', 92, 108);
+  ctx.fillText(t4(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator', 'आयु कैलकुलेटर', 'Calculadora de Edad'), 92, 108);
 
   // Name or subtitle
   ctx.fillStyle = '#94A3B8';
   ctx.font = `400 20px ${fontStack}`;
   const headerRight = personName?.trim()
     ? personName.trim()
-    : lang === 'bn'
-    ? 'নিখুঁত বয়সের হিসাব'
-    : 'Exact Age Summary';
+    : t4(lang, 'নিখুঁত বয়সের হিসাব', 'Exact Age Summary', 'सटीक आयु सारांश', 'Resumen de Edad');
   ctx.textAlign = 'right';
   ctx.fillText(headerRight, width - 92, 108);
   ctx.textAlign = 'left';
@@ -93,15 +113,15 @@ export async function downloadAgeCardPng(
   const stats = [
     {
       value: toLocalDigits(result.ymd.years, lang),
-      label: lang === 'bn' ? 'বছর' : result.ymd.years === 1 ? 'Year' : 'Years',
+      label: t4(lang, 'বছর', result.ymd.years === 1 ? 'Year' : 'Years', 'वर्ष', result.ymd.years === 1 ? 'Año' : 'Años'),
     },
     {
       value: toLocalDigits(result.ymd.months, lang),
-      label: lang === 'bn' ? 'মাস' : result.ymd.months === 1 ? 'Month' : 'Months',
+      label: t4(lang, 'মাস', result.ymd.months === 1 ? 'Month' : 'Months', 'महीने', result.ymd.months === 1 ? 'Mes' : 'Meses'),
     },
     {
       value: toLocalDigits(result.ymd.days, lang),
-      label: lang === 'bn' ? 'দিন' : result.ymd.days === 1 ? 'Day' : 'Days',
+      label: t4(lang, 'দিন', result.ymd.days === 1 ? 'Day' : 'Days', 'दिन', result.ymd.days === 1 ? 'Día' : 'Días'),
     },
   ];
 
@@ -123,32 +143,34 @@ export async function downloadAgeCardPng(
   // Bottom details
   const leftMeta = [
     {
-      k: lang === 'bn' ? 'জন্ম তারিখ' : 'Date of Birth',
+      k: t4(lang, 'জন্ম তারিখ', 'Date of Birth', 'जन्मतिथि', 'Fecha de nacimiento'),
       v: `${formatDisplayDate(result.dob, lang)} · ${getWeekdayName(result.birthDayOfWeek, lang)}`,
     },
     {
-      k: lang === 'bn' ? 'মোট দিন' : 'Total Days Lived',
-      v: `${formatNumber(result.totalDays, lang)} ${lang === 'bn' ? 'দিন' : 'days'}`,
+      k: t4(lang, 'মোট দিন', 'Total Days Lived', 'कुल दिन जिए', 'Total de días vividos'),
+      v: `${formatNumber(result.totalDays, lang)} ${t4(lang, 'দিন', 'days', 'दिन', 'días')}`,
     },
   ];
 
   const rightMeta = [
     {
-      k: lang === 'bn' ? 'বাংলা তারিখ' : 'Bangla Date',
+      k: t4(lang, 'বাংলা তারিখ', 'Bangla Date', 'बांग्ला तारीख', 'Fecha bengalí'),
       v:
         lang === 'bn'
           ? `${toLocalDigits(result.banglaDob.day, 'bn')} ${result.banglaDob.monthNameBn} ${toLocalDigits(result.banglaDob.year, 'bn')}`
           : `${result.banglaDob.day} ${result.banglaDob.monthNameEn} ${result.banglaDob.year}`,
     },
     {
-      k: lang === 'bn' ? 'পরবর্তী জন্মদিন' : 'Next Birthday',
+      k: t4(lang, 'পরবর্তী জন্মদিন', 'Next Birthday', 'अगला जन्मदिन', 'Próximo cumpleaños'),
       v: result.nextBirthday.isToday
-        ? lang === 'bn'
-          ? 'আজই জন্মদিন!'
-          : 'Today!'
-        : `${toLocalDigits(result.nextBirthday.daysRemaining, lang)} ${
-            lang === 'bn' ? 'দিন বাকি' : 'days left'
-          }`,
+        ? t4(lang, 'আজই জন্মদিন!', 'Today!', 'आज!', '¡Hoy!')
+        : `${toLocalDigits(result.nextBirthday.daysRemaining, lang)} ${t4(
+            lang,
+            'দিন বাকি',
+            'days left',
+            'दिन शेष',
+            'días restantes'
+          )}`,
     },
   ];
 
@@ -196,7 +218,7 @@ export async function downloadAgeCardPng(
       typeof navigator.share === 'function'
     ) {
       await navigator.share({
-        title: lang === 'bn' ? 'বয়স খাতা' : 'Boyosh Khata',
+        title: t4(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator', 'आयु कैलकुलेटर', 'Calculadora de Edad'),
         files: [file],
       });
       return 'shared';

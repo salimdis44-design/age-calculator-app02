@@ -94,7 +94,9 @@ export function SplashScreen({
           {(
             [
               { code: 'bn', label: 'বাংলা' },
-              { code: 'en', label: 'English' },
+              { code: 'en', label: 'EN' },
+              { code: 'hi', label: 'हिन्दी' },
+              { code: 'es', label: 'ES' },
             ] as const
           ).map((option) => {
             const active = lang === option.code;
@@ -104,7 +106,7 @@ export function SplashScreen({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChangeLang(option.code)}
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+                className={`min-h-[34px] px-2.5 sm:px-3.5 py-1 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
                   active
                     ? 'splash-light-btn bg-white text-navy-900 shadow-sm'
                     : 'text-sky-100/85 hover:text-white'

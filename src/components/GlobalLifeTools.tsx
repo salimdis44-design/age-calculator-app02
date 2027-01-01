@@ -29,6 +29,7 @@ import {
   formatYMD,
   getWeekdayName,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
@@ -93,7 +94,9 @@ export function MilestonesPanel({
                 {t(
                   lang,
                   `${formatNumber(nextMilestone.daysFromToday, 'bn')} দিন বাকি`,
-                  `${formatNumber(nextMilestone.daysFromToday, 'en')} days left`
+                  `${formatNumber(nextMilestone.daysFromToday, 'en')} days left`,
+                  `${formatNumber(nextMilestone.daysFromToday, 'hi')} दिन बाकी`,
+                  `faltan ${formatNumber(nextMilestone.daysFromToday, 'es')} días`
                 )}
               </div>
               <div className="mt-3.5 h-2 rounded-full bg-white/15 overflow-hidden">
@@ -107,7 +110,9 @@ export function MilestonesPanel({
                   {t(
                     lang,
                     `সম্পন্ন: ${toLocalDigits(reachedCount, 'bn')} / ${toLocalDigits(items.length, 'bn')}`,
-                    `Reached: ${reachedCount} / ${items.length}`
+                    `Reached: ${reachedCount} / ${items.length}`,
+                    `पूर्ण: ${reachedCount} / ${items.length}`,
+                    `Alcanzados: ${reachedCount} / ${items.length}`
                   )}
                 </span>
                 <span>{toLocalDigits(nextMilestone.progressPercent, lang)}%</span>
@@ -119,9 +124,9 @@ export function MilestonesPanel({
           <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100">
             {(
               [
-                { id: 'all', bn: 'সব', en: 'All' },
-                { id: 'upcoming', bn: 'আসন্ন', en: 'Upcoming' },
-                { id: 'reached', bn: 'অর্জিত', en: 'Reached' },
+                { id: 'all', bn: 'সব', en: 'All', hi: 'सभी', es: 'Todos' },
+                { id: 'upcoming', bn: 'আসন্ন', en: 'Upcoming', hi: 'आगामी', es: 'Próximos' },
+                { id: 'reached', bn: 'অর্জিত', en: 'Reached', hi: 'पूर्ण', es: 'Alcanzados' },
               ] as const
             ).map((opt) => (
               <button
@@ -134,7 +139,7 @@ export function MilestonesPanel({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {lang === 'bn' ? opt.bn : opt.en}
+                {t4(lang, opt.bn, opt.en, opt.hi, opt.es)}
               </button>
             ))}
           </div>
@@ -179,7 +184,9 @@ export function MilestonesPanel({
                       : t(
                           lang,
                           `${formatNumber(m.daysFromToday, 'bn')} দিন`,
-                          `in ${formatNumber(m.daysFromToday, 'en')}d`
+                          `in ${formatNumber(m.daysFromToday, 'en')}d`,
+                          `${formatNumber(m.daysFromToday, 'hi')} दिन बाद`,
+                          `en ${formatNumber(m.daysFromToday, 'es')}d`
                         )}
                   </div>
                   {m.isReached && (
@@ -187,7 +194,9 @@ export function MilestonesPanel({
                       {t(
                         lang,
                         `${formatNumber(Math.abs(m.daysFromToday), 'bn')} দিন আগে`,
-                        `${formatNumber(Math.abs(m.daysFromToday), 'en')}d ago`
+                        `${formatNumber(Math.abs(m.daysFromToday), 'en')}d ago`,
+                        `${formatNumber(Math.abs(m.daysFromToday), 'hi')} दिन पहले`,
+                        `hace ${formatNumber(Math.abs(m.daysFromToday), 'es')}d`
                       )}
                     </div>
                   )}
@@ -264,7 +273,13 @@ export function FamilyTreePanel({
               onChange={(e) => setIncludeProfile(e.target.checked)}
               className="w-4 h-4 accent-navy-800"
             />
-            {t(lang, `নিজেকে যুক্ত রাখুন (${userProfile.name})`, `Include me (${userProfile.name})`)}
+            {t(
+              lang,
+              `নিজেকে যুক্ত রাখুন (${userProfile.name})`,
+              `Include me (${userProfile.name})`,
+              `मुझे शामिल करें (${userProfile.name})`,
+              `Incluirme (${userProfile.name})`
+            )}
           </label>
         ) : (
           <span className="text-xs text-slate-500">
@@ -369,7 +384,9 @@ export function FamilyTreePanel({
                     : t(
                         lang,
                         `${toLocalDigits(summary.nextCelebration.nextBirthdayDays, 'bn')} দিন পর`,
-                        `in ${summary.nextCelebration.nextBirthdayDays}d`
+                        `in ${summary.nextCelebration.nextBirthdayDays}d`,
+                        `${summary.nextCelebration.nextBirthdayDays} दिन बाद`,
+                        `en ${summary.nextCelebration.nextBirthdayDays}d`
                       )}
                 </div>
               )}
@@ -391,7 +408,13 @@ export function FamilyTreePanel({
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
                       <div className="text-sm font-bold text-navy-900">
-                        {t(lang, `${toLocalDigits(m.ymd.years, 'bn')} বছর`, `${m.ymd.years}y`)}
+                        {t(
+                          lang,
+                          `${toLocalDigits(m.ymd.years, 'bn')} বছর`,
+                          `${m.ymd.years}y`,
+                          `${m.ymd.years} वर्ष`,
+                          `${m.ymd.years} a`
+                        )}
                       </div>
                     </div>
                   </div>
@@ -478,14 +501,18 @@ export function BabyTrackerPanel({
               {t(
                 lang,
                 `${toLocalDigits(stats.weeks, 'bn')} সপ্তাহ ${toLocalDigits(stats.daysAfterWeeks, 'bn')} দিন`,
-                `${stats.weeks} weeks ${stats.daysAfterWeeks} days`
+                `${stats.weeks} weeks ${stats.daysAfterWeeks} days`,
+                `${stats.weeks} सप्ताह ${stats.daysAfterWeeks} दिन`,
+                `${stats.weeks} semanas ${stats.daysAfterWeeks} días`
               )}
             </div>
             <div className="text-xs sm:text-sm text-sky-100 mt-1 tabular-nums">
               {t(
                 lang,
                 `${toLocalDigits(stats.months, 'bn')} মাস ${toLocalDigits(stats.daysAfterMonths, 'bn')} দিন · মোট ${formatNumber(stats.totalDays, 'bn')} দিন`,
-                `${stats.months} months ${stats.daysAfterMonths} days · ${formatNumber(stats.totalDays, 'en')} days total`
+                `${stats.months} months ${stats.daysAfterMonths} days · ${formatNumber(stats.totalDays, 'en')} days total`,
+                `${stats.months} माह ${stats.daysAfterMonths} दिन · कुल ${formatNumber(stats.totalDays, 'hi')} दिन`,
+                `${stats.months} meses ${stats.daysAfterMonths} días · ${formatNumber(stats.totalDays, 'es')} días en total`
               )}
             </div>
             <div className="text-[11px] text-sky-200 mt-2 tabular-nums">
@@ -624,10 +651,10 @@ export function PetAgePanel({ lang }: { lang: Lang }) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {(
               [
-                { id: 'small', bn: 'ছোট (<১০ কেজি)', en: 'Small (<10kg)' },
-                { id: 'medium', bn: 'মাঝারি (১০–২৫)', en: 'Medium (10–25)' },
-                { id: 'large', bn: 'বড় (২৫–৪৫)', en: 'Large (25–45)' },
-                { id: 'giant', bn: 'বিশাল (৪৫+)', en: 'Giant (45+kg)' },
+                { id: 'small', bn: 'ছোট (<১০ কেজি)', en: 'Small (<10kg)', hi: 'छोटा (<10 किग्रा)', es: 'Pequeño (<10kg)' },
+                { id: 'medium', bn: 'মাঝারি (১০–২৫)', en: 'Medium (10–25)', hi: 'मध्यम (10–25)', es: 'Mediano (10–25)' },
+                { id: 'large', bn: 'বড় (২৫–৪৫)', en: 'Large (25–45)', hi: 'बड़ा (25–45)', es: 'Grande (25–45)' },
+                { id: 'giant', bn: 'বিশাল (৪৫+)', en: 'Giant (45+kg)', hi: 'विशाल (45+किग्रा)', es: 'Gigante (45+kg)' },
               ] as const
             ).map((s) => (
               <button
@@ -640,7 +667,7 @@ export function PetAgePanel({ lang }: { lang: Lang }) {
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
-                {lang === 'bn' ? s.bn : s.en}
+                {t4(lang, s.bn, s.en, s.hi, s.es)}
               </button>
             ))}
           </div>
@@ -673,14 +700,18 @@ export function PetAgePanel({ lang }: { lang: Lang }) {
               {t(
                 lang,
                 `≈ ${toLocalDigits(result.humanYears, 'bn')} বছর`,
-                `≈ ${result.humanYears} yrs`
+                `≈ ${result.humanYears} yrs`,
+                `≈ ${result.humanYears} वर्ष`,
+                `≈ ${result.humanYears} años`
               )}
             </div>
             <div className="text-xs sm:text-sm text-sky-100 mt-1.5 tabular-nums">
               {t(
                 lang,
                 `প্রকৃত বয়স: ${toLocalDigits(result.petYears, 'bn')} বছর · ${result.stageBn}`,
-                `Actual age: ${result.petYears}y · ${result.stageEn}`
+                `Actual age: ${result.petYears}y · ${result.stageEn}`,
+                `वास्तविक आयु: ${result.petYears} वर्ष · ${result.stageEn}`,
+                `Edad real: ${result.petYears} a · ${result.stageEn}`
               )}
             </div>
           </div>
@@ -699,7 +730,9 @@ export function PetAgePanel({ lang }: { lang: Lang }) {
                 : t(
                     lang,
                     `${toLocalDigits(result.nextBirthdayDays, 'bn')} দিন পর`,
-                    `in ${result.nextBirthdayDays} days`
+                    `in ${result.nextBirthdayDays} days`,
+                    `${result.nextBirthdayDays} दिन बाद`,
+                    `en ${result.nextBirthdayDays} días`
                   )}
             </div>
           </div>

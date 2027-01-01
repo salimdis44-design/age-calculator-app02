@@ -7,7 +7,7 @@ import {
   fetchFamousBirthdaysByDate,
   fetchHistoricalEventsByDate,
 } from '../data/famousPeople';
-import { MONTHS, t, toLocalDigits } from '../utils/i18n';
+import { MONTHS, t, t4, toLocalDigits } from '../utils/i18n';
 import { NativeAdSlot } from './NativeAdSlot';
 
 interface FamousBirthdaysViewProps {
@@ -121,10 +121,12 @@ export function FamousBirthdaysView({
             </h1>
             {filterByDate && (
               <p className="text-sm text-sky-100 mt-1 tabular-nums">
-                {t(
+                {t4(
                   lang,
                   `${toLocalDigits(safeDay, 'bn')} ${MONTHS.bn[month - 1]} তারিখে জন্ম`,
-                  `On ${String(safeDay).padStart(2, '0')} ${MONTHS.en[month - 1]}`
+                  `On ${String(safeDay).padStart(2, '0')} ${MONTHS.en[month - 1]}`,
+                  `${safeDay} ${MONTHS.hi[month - 1]} को जन्म`,
+                  `Nacidos el ${safeDay} de ${MONTHS.es[month - 1].toLowerCase()}`
                 )}
               </p>
             )}

@@ -44,6 +44,7 @@ import {
   getOrdinalSuffix,
   RELATION_LABELS,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import { copyToClipboard } from '../utils/shareCard';
@@ -239,26 +240,32 @@ export function SavedBirthdaysView({
     const type: EventType = entry.eventType || 'birthday';
     let msg: string;
     if (type === 'anniversary') {
-      msg =
-        lang === 'bn'
-          ? `শুভ বিবাহবার্ষিকী ${entry.name}! একসাথে সুন্দর, সুখী ও দীর্ঘ পথচলা কামনা করি।`
-          : `Happy Anniversary, ${entry.name}! Wishing you many more wonderful years together.`;
+      msg = t4(
+        lang,
+        `শুভ বিবাহবার্ষিকী ${entry.name}! একসাথে সুন্দর, সুখী ও দীর্ঘ পথচলা কামনা করি।`,
+        `Happy Anniversary, ${entry.name}! Wishing you many more wonderful years together.`,
+        `सालगिरह मुबारक, ${entry.name}! आप दोनों के लिए ढेर सारी खुशियाँ और सुखद साथ की कामना।`,
+        `¡Feliz aniversario, ${entry.name}! Les deseo muchos años más llenos de felicidad juntos.`
+      );
     } else if (type === 'exam' || type === 'expiry' || type === 'other') {
       const label = EVENT_TYPE_LABELS[type][lang];
-      msg =
-        lang === 'bn'
-          ? `${entry.name} (${label}) — তারিখ: ${formatDMYHyphen(entry.dob, 'bn')}`
-          : `${entry.name} (${label}) — Date: ${formatDMYHyphen(entry.dob, 'en')}`;
+      const dateStr = formatDMYHyphen(entry.dob, lang);
+      msg = t4(
+        lang,
+        `${entry.name} (${label}) — তারিখ: ${dateStr}`,
+        `${entry.name} (${label}) — Date: ${dateStr}`,
+        `${entry.name} (${label}) — तारीख: ${dateStr}`,
+        `${entry.name} (${label}) — Fecha: ${dateStr}`
+      );
     } else {
-      msg =
-        lang === 'bn'
-          ? `শুভ জন্মদিন ${entry.name}! তোমার ${toLocalDigits(
-              Math.max(1, turningAge),
-              'bn'
-            )}তম জন্মদিনে অনেক অনেক শুভেচ্ছা ও ভালোবাসা। সুস্থ ও সুন্দর জীবন কামনা করি!`
-          : `Happy ${getOrdinalSuffix(
-              Math.max(1, turningAge)
-            )} Birthday, ${entry.name}! Wishing you health, joy, and a wonderful year ahead.`;
+      const ageNum = Math.max(1, turningAge);
+      msg = t4(
+        lang,
+        `শুভ জন্মদিন ${entry.name}! তোমার ${toLocalDigits(ageNum, 'bn')}তম জন্মদিনে অনেক অনেক শুভেচ্ছা ও ভালোবাসা। সুস্থ ও সুন্দর জীবন কামনা করি!`,
+        `Happy ${getOrdinalSuffix(ageNum)} Birthday, ${entry.name}! Wishing you health, joy, and a wonderful year ahead.`,
+        `जन्मदिन की हार्दिक शुभकामनाएँ, ${entry.name}! आपके ${ageNum}वें जन्मदिन पर स्वास्थ्य, खुशियाँ और उज्ज्वल भविष्य की कामना!`,
+        `¡Feliz cumpleaños n.º ${ageNum}, ${entry.name}! Te deseo salud, alegría y un año maravilloso.`
+      );
     }
     const ok = await copyToClipboard(msg);
     if (ok) {
@@ -331,16 +338,16 @@ export function SavedBirthdaysView({
       });
   }, [allEnriched, filterBy, sortBy, sortAsc]);
 
-  const sortOptions: Array<{ key: SortKey; bn: string; en: string }> = [
-    { key: 'name', bn: 'নাম', en: 'Name' },
-    { key: 'upcoming', bn: 'আসন্ন', en: 'Upcoming' },
-    { key: 'age', bn: 'বয়স', en: 'Age' },
+  const sortOptions: Array<{ key: SortKey; bn: string; en: string; hi: string; es: string }> = [
+    { key: 'name', bn: 'নাম', en: 'Name', hi: 'नाम', es: 'Nombre' },
+    { key: 'upcoming', bn: 'আসন্ন', en: 'Upcoming', hi: 'आगामी', es: 'Próximo' },
+    { key: 'age', bn: 'বয়স', en: 'Age', hi: 'आयु', es: 'Edad' },
   ];
 
-  const filterOptions: Array<{ key: FilterKey; bn: string; en: string }> = [
-    { key: 'all', bn: 'সব', en: 'All' },
-    { key: 'birthdays', bn: 'জন্মদিন', en: 'Birthdays' },
-    { key: 'events', bn: 'ইভেন্ট', en: 'Events' },
+  const filterOptions: Array<{ key: FilterKey; bn: string; en: string; hi: string; es: string }> = [
+    { key: 'all', bn: 'সব', en: 'All', hi: 'सभी', es: 'Todos' },
+    { key: 'birthdays', bn: 'জন্মদিন', en: 'Birthdays', hi: 'जन्मदिन', es: 'Cumpleaños' },
+    { key: 'events', bn: 'ইভেন্ট', en: 'Events', hi: 'इवेंट्स', es: 'Eventos' },
   ];
 
   return (
@@ -359,7 +366,7 @@ export function SavedBirthdaysView({
                   isActive ? 'text-white' : 'text-sky-200/80 hover:text-white'
                 }`}
               >
-                <span>{lang === 'bn' ? opt.bn : opt.en}</span>
+                <span>{t4(lang, opt.bn, opt.en, opt.hi, opt.es)}</span>
                 {isActive &&
                   (sortAsc ? (
                     <ChevronUp className="w-4 h-4" />
@@ -412,7 +419,9 @@ export function SavedBirthdaysView({
               {t(
                 lang,
                 `আগামী ৩০ দিনে আসন্ন (${toLocalDigits(upcoming30.length, 'bn')})`,
-                `Coming up in 30 days (${upcoming30.length})`
+                `Coming up in 30 days (${upcoming30.length})`,
+                `अगले 30 दिनों में आने वाले (${upcoming30.length})`,
+                `Próximos 30 días (${upcoming30.length})`
               )}
             </div>
             <div className="flex gap-2.5 overflow-x-auto pb-1">
@@ -433,7 +442,9 @@ export function SavedBirthdaysView({
                       : t(
                           lang,
                           `${toLocalDigits(countdown?.daysRemaining ?? 0, 'bn')} দিন পর`,
-                          `in ${countdown?.daysRemaining ?? 0}d`
+                          `in ${countdown?.daysRemaining ?? 0}d`,
+                          `${countdown?.daysRemaining ?? 0} दिन बाद`,
+                          `en ${countdown?.daysRemaining ?? 0}d`
                         )}
                   </div>
                 </button>
@@ -456,7 +467,7 @@ export function SavedBirthdaysView({
                     : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                {lang === 'bn' ? opt.bn : opt.en}
+                {t4(lang, opt.bn, opt.en, opt.hi, opt.es)}
               </button>
             ))}
           </div>
@@ -518,24 +529,37 @@ export function SavedBirthdaysView({
 
         {/* Empty State or Cards */}
         {birthdays.length === 0 ? (
-          <div className="bg-white rounded-2xl p-10 text-center shadow-sm border border-slate-200/70">
-            <div className="w-16 h-16 rounded-full bg-navy-800/10 text-navy-800 flex items-center justify-center mx-auto mb-4">
-              <User className="w-8 h-8" />
+          <div className="bg-white rounded-2xl px-6 py-12 text-center shadow-sm border border-slate-200/70">
+            <div className="mx-auto mb-5 w-32 h-24 flex items-center justify-center" aria-hidden="true">
+              <svg viewBox="0 0 140 100" className="w-full h-full">
+                <rect x="20" y="20" width="100" height="68" rx="14" className="fill-slate-100 dark:fill-slate-800/80 stroke-slate-300 dark:stroke-slate-700" strokeWidth="2" />
+                <path d="M20 38 H120" className="stroke-slate-200 dark:stroke-slate-700" strokeWidth="2" />
+                <rect x="42" y="11" width="8" height="16" rx="4" style={{ fill: 'var(--color-navy-800)' }} />
+                <rect x="90" y="11" width="8" height="16" rx="4" style={{ fill: 'var(--color-navy-800)' }} />
+                <circle cx="48" cy="56" r="6" className="fill-amber-300" />
+                <circle cx="70" cy="56" r="6" className="fill-slate-200 dark:fill-slate-700" />
+                <circle cx="92" cy="56" r="6" className="fill-slate-200 dark:fill-slate-700" />
+                <circle cx="48" cy="74" r="6" className="fill-slate-200 dark:fill-slate-700" />
+                <circle cx="70" cy="74" r="6" style={{ fill: 'var(--color-navy-700)' }} opacity="0.35" />
+                <circle cx="92" cy="74" r="6" className="fill-slate-200 dark:fill-slate-700" />
+                <circle cx="114" cy="24" r="11" className="fill-amber-400" />
+                <path d="M114 19 v10 M109 24 h10" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+              </svg>
             </div>
             <h2 className="text-lg font-semibold text-slate-900">
               {t(lang, 'এখনো কোনো তারিখ সংরক্ষিত নেই', 'No saved dates yet')}
             </h2>
-            <p className="text-sm text-slate-500 mt-1.5 max-w-sm mx-auto">
+            <p className="text-sm text-slate-500 mt-1.5 max-w-sm mx-auto leading-relaxed">
               {t(
                 lang,
-                'নিচের (+) বাটনে ট্যাপ করে জন্মদিন, বিবাহবার্ষিকী, পরীক্ষা বা মেয়াদ শেষের তারিখ যোগ করুন।',
-                'Tap + below to save birthdays, anniversaries, baby milestones, exams, or expiry dates.'
+                'নিচের বাটনে ট্যাপ করে জন্মদিন, বিবাহবার্ষিকী, পরীক্ষা বা মেয়াদ শেষের তারিখ যোগ করুন।',
+                'Tap the button below to save birthdays, anniversaries, baby milestones, exams, or expiry dates.'
               )}
             </p>
             <button
               type="button"
               onClick={openAddModal}
-              className="mt-5 min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-navy-800 text-white text-sm font-semibold hover:bg-navy-900 transition-colors cursor-pointer"
+              className="mt-6 min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-navy-800 text-white text-sm font-semibold hover:bg-navy-900 shadow-sm transition active:scale-[0.98] cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               {t(lang, 'নতুন তারিখ যোগ করুন', 'Add Date / Event')}
@@ -563,7 +587,9 @@ export function SavedBirthdaysView({
                 ? t(
                     lang,
                     `${toLocalDigits(Math.abs(daysRemaining), 'bn')} দিন আগে পেরিয়ে গেছে`,
-                    `${Math.abs(daysRemaining)} days ago`
+                    `${Math.abs(daysRemaining)} days ago`,
+                    `${Math.abs(daysRemaining)} दिन पहले`,
+                    `hace ${Math.abs(daysRemaining)} días`
                   )
                 : meta.recurring === 'monthly'
                 ? t(
@@ -572,38 +598,59 @@ export function SavedBirthdaysView({
                       countdown?.yearsCompleted ?? 0,
                       'bn'
                     )} মাস)`,
-                    `in ${daysRemaining}d (${countdown?.yearsCompleted ?? 0} mo)`
+                    `in ${daysRemaining}d (${countdown?.yearsCompleted ?? 0} mo)`,
+                    `${daysRemaining} दिन बाद (${countdown?.yearsCompleted ?? 0} माह)`,
+                    `en ${daysRemaining}d (${countdown?.yearsCompleted ?? 0} m)`
                   )
                 : nextM > 0
-                ? lang === 'bn'
-                  ? `${toLocalDigits(nextM, 'bn')} মাস ${toLocalDigits(nextD, 'bn')} দিন`
-                  : `${nextM} months ${nextD} days`
+                ? t4(
+                    lang,
+                    `${toLocalDigits(nextM, 'bn')} মাস ${toLocalDigits(nextD, 'bn')} দিন`,
+                    `${nextM} months ${nextD} days`,
+                    `${nextM} माह ${nextD} दिन`,
+                    `${nextM} meses ${nextD} días`
+                  )
                 : t(
                     lang,
                     `${toLocalDigits(daysRemaining, 'bn')} দিন বাকি`,
-                    `${daysRemaining} days left`
+                    `${daysRemaining} days left`,
+                    `${daysRemaining} दिन बाकी`,
+                    `faltan ${daysRemaining} días`
                   );
+
+              const isSoon = !isPastOneTime && !isToday && daysRemaining > 0 && daysRemaining <= 7;
+              const avatarPalette = [
+                'bg-sky-100 text-sky-900 dark:bg-sky-900/50 dark:text-sky-100',
+                'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100',
+                'bg-amber-100 text-amber-900 dark:bg-amber-900/45 dark:text-amber-100',
+                'bg-indigo-100 text-indigo-900 dark:bg-indigo-900/50 dark:text-indigo-100',
+                'bg-rose-100 text-rose-900 dark:bg-rose-900/45 dark:text-rose-100',
+                'bg-teal-100 text-teal-900 dark:bg-teal-900/50 dark:text-teal-100',
+              ];
+              const colorHash = Array.from(entry.name || '').reduce(
+                (acc, ch) => acc + ch.charCodeAt(0),
+                0
+              );
+              const avatarTone = avatarPalette[colorHash % avatarPalette.length];
 
               return (
                 <article
                   key={entry.id}
                   onClick={() => onOpenInCalculator(entry)}
-                  className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/70 hover:border-navy-600/40 transition-colors cursor-pointer"
+                  className={`bg-white rounded-2xl p-4 sm:p-5 shadow-sm border transition-all cursor-pointer hover:shadow-md ${
+                    isToday
+                      ? 'border-emerald-400/70 ring-1 ring-emerald-300/40 dark:border-emerald-500/60'
+                      : isSoon
+                      ? 'border-amber-300/80 ring-1 ring-amber-200/40 dark:border-amber-500/50'
+                      : 'border-slate-200/70 hover:border-navy-600/40'
+                  }`}
                 >
                   <div className="flex items-start gap-3.5 sm:gap-4">
-                    {/* Circular Avatar */}
+                    {/* Color-coded Initial Avatar */}
                     <div
-                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full shrink-0 flex items-center justify-center font-bold text-base sm:text-lg ${
-                        entry.relation === 'famous'
-                          ? 'bg-sky-100 text-navy-900 dark:bg-sky-900/50 dark:text-sky-100'
-                          : 'bg-navy-800 text-white'
-                      }`}
+                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full shrink-0 flex items-center justify-center font-bold text-base sm:text-lg shadow-xs ${avatarTone}`}
                     >
-                      {entry.relation === 'famous' ? (
-                        getInitials(entry.name)
-                      ) : (
-                        <User className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2} />
-                      )}
+                      {getInitials(entry.name)}
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -618,7 +665,9 @@ export function SavedBirthdaysView({
                               {t(
                                 lang,
                                 `${toLocalDigits(yearsOld, 'bn')} বছর`,
-                                `${yearsOld} yrs`
+                                `${yearsOld} yrs`,
+                                `${yearsOld} वर्ष`,
+                                `${yearsOld} años`
                               )}
                             </span>
                           </>

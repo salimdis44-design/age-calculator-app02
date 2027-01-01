@@ -8,7 +8,8 @@ import {
   calcPlanetaryAges,
   getBirthYearSnapshot,
 } from '../utils/funExtras';
-import { formatNumber, t, toLocalDigits } from '../utils/i18n';
+import { formatNumber, t, t4, toLocalDigits } from '../utils/i18n';
+import { LIFE_FACTS_I18N } from '../i18n/facts';
 import { NativeAdSlot } from './NativeAdSlot';
 import { PremiumGate } from './PremiumGate';
 
@@ -16,6 +17,28 @@ interface LifeFactsViewProps {
   lang: Lang;
   dob: string;
 }
+
+const PLANET_HI: Record<string, string> = {
+  mercury: 'बुध',
+  venus: 'शुक्र',
+  earth: 'पृथ्वी',
+  mars: 'मंगल',
+  jupiter: 'बृहस्पति',
+  saturn: 'शनि',
+  uranus: 'यूरेनस',
+  neptune: 'नेपच्यून',
+};
+
+const PLANET_ES: Record<string, string> = {
+  mercury: 'Mercurio',
+  venus: 'Venus',
+  earth: 'Tierra',
+  mars: 'Marte',
+  jupiter: 'Júpiter',
+  saturn: 'Saturno',
+  uranus: 'Urano',
+  neptune: 'Neptuno',
+};
 
 export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
   const [expandedId, setExpandedId] = useState<number | null>(1);
@@ -62,10 +85,12 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
           </h1>
           {age?.isValid && (
             <p className="text-sm text-sky-100 mt-1.5 tabular-nums">
-              {t(
+              {t4(
                 lang,
                 `অন্য গ্রহে আপনার বয়স ও ${toLocalDigits(age.ymd.years, 'bn')} বছরের মজার হিসাব`,
-                `See your age on other planets, cosmic stats & estimates for your ${age.ymd.years} years`
+                `See your age on other planets, cosmic stats & estimates for your ${age.ymd.years} years`,
+                `अन्य ग्रहों पर आपकी आयु और ${age.ymd.years} वर्षों के रोचक आँकड़े`,
+                `Mira tu edad en otros planetas y datos para tus ${age.ymd.years} años`
               )}
             </p>
           )}
@@ -118,7 +143,13 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
                       aria-hidden="true"
                     />
                     <div className="text-xs font-medium text-slate-500">
-                      {lang === 'bn' ? planet.nameBn : planet.nameEn}
+                      {t4(
+                        lang,
+                        planet.nameBn,
+                        planet.nameEn,
+                        PLANET_HI[planet.id] ?? planet.nameEn,
+                        PLANET_ES[planet.id] ?? planet.nameEn
+                      )}
                     </div>
                     <div className="text-xl font-bold text-slate-900 tabular-nums mt-0.5 leading-tight">
                       {toLocalDigits(planet.ageYears, lang)}
@@ -159,9 +190,13 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-1">
                     {cosmicStats.moonOnBirth.emoji}{' '}
-                    {lang === 'bn'
-                      ? cosmicStats.moonOnBirth.nameBn
-                      : cosmicStats.moonOnBirth.nameEn}
+                    {t4(
+                      lang,
+                      cosmicStats.moonOnBirth.nameBn,
+                      cosmicStats.moonOnBirth.nameEn,
+                      cosmicStats.moonOnBirth.nameHi,
+                      cosmicStats.moonOnBirth.nameEs
+                    )}
                   </div>
                 </div>
                 <div className="text-right tabular-nums">
@@ -227,10 +262,12 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
                     {t(lang, 'পৃথিবীর জনসংখ্যা (আনুমানিক)', 'Approx. World Population')}
                   </div>
                   <div className="font-semibold text-slate-900 mt-0.5">
-                    {t(
+                    {t4(
                       lang,
                       `জন্মের সময় ~${toLocalDigits(cosmicStats.popAtBirthBillions, 'bn')} বিলিয়ন → আজ ~${toLocalDigits(cosmicStats.popNowBillions, 'bn')} বিলিয়ন`,
-                      `At birth ~${cosmicStats.popAtBirthBillions}B → Today ~${cosmicStats.popNowBillions}B`
+                      `At birth ~${cosmicStats.popAtBirthBillions}B → Today ~${cosmicStats.popNowBillions}B`,
+                      `जन्म के समय ~${cosmicStats.popAtBirthBillions}B → आज ~${cosmicStats.popNowBillions}B`,
+                      `Al nacer ~${cosmicStats.popAtBirthBillions}B → Hoy ~${cosmicStats.popNowBillions}B`
                     )}
                   </div>
                 </div>
@@ -258,23 +295,31 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
               <div className="pb-3 border-b border-slate-100 flex items-center gap-2">
                 <Globe2 className="w-5 h-5 text-navy-800" />
                 <h2 className="text-base sm:text-lg font-semibold text-navy-900">
-                  {lang === 'bn'
-                    ? `${birthSnapshot.decadeLabelBn} — ${birthSnapshot.eraBn}`
-                    : `${birthSnapshot.decadeLabelEn} — ${birthSnapshot.eraEn}`}
+                  {t4(
+                    lang,
+                    `${birthSnapshot.decadeLabelBn} — ${birthSnapshot.eraBn}`,
+                    `${birthSnapshot.decadeLabelEn} — ${birthSnapshot.eraEn}`,
+                    `${birthSnapshot.decadeLabelHi} — ${birthSnapshot.eraHi}`,
+                    `${birthSnapshot.decadeLabelEs} — ${birthSnapshot.eraEs}`
+                  )}
                 </h2>
               </div>
               <p className="text-sm text-slate-700">
                 <strong className="text-slate-900">
                   {t(lang, 'প্রযুক্তির অবস্থা: ', 'Everyday Tech: ')}
                 </strong>
-                {lang === 'bn' ? birthSnapshot.techBn : birthSnapshot.techEn}
+                {t4(lang, birthSnapshot.techBn, birthSnapshot.techEn, birthSnapshot.techHi, birthSnapshot.techEs)}
               </p>
               <ul className="space-y-1.5 text-sm text-slate-600 list-disc pl-5">
-                {(lang === 'bn' ? birthSnapshot.highlightsBn : birthSnapshot.highlightsEn).map(
-                  (line, i) => (
-                    <li key={i}>{line}</li>
-                  )
-                )}
+                {t4(
+                  lang,
+                  birthSnapshot.highlightsBn,
+                  birthSnapshot.highlightsEn,
+                  birthSnapshot.highlightsHi,
+                  birthSnapshot.highlightsEs
+                ).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
               </ul>
             </section>
           </PremiumGate>
@@ -284,40 +329,69 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
 
         {/* Free Numbered Fact Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {LIFE_FACTS.map((fact) => {
+          {LIFE_FACTS.map((fact, idx) => {
             const isOpen = expandedId === fact.id;
             const personalVal = ageInYears * fact.perYearValue;
+            const accents = [
+              { num: 'text-sky-700 dark:text-sky-300', ring: 'border-sky-200 dark:border-sky-700/60 text-sky-800 dark:text-sky-200' },
+              { num: 'text-emerald-700 dark:text-emerald-300', ring: 'border-emerald-200 dark:border-emerald-700/60 text-emerald-800 dark:text-emerald-200' },
+              { num: 'text-amber-600 dark:text-amber-300', ring: 'border-amber-200 dark:border-amber-700/60 text-amber-800 dark:text-amber-200' },
+              { num: 'text-indigo-700 dark:text-indigo-300', ring: 'border-indigo-200 dark:border-indigo-700/60 text-indigo-800 dark:text-indigo-200' },
+              { num: 'text-rose-600 dark:text-rose-300', ring: 'border-rose-200 dark:border-rose-700/60 text-rose-800 dark:text-rose-200' },
+              { num: 'text-teal-700 dark:text-teal-300', ring: 'border-teal-200 dark:border-teal-700/60 text-teal-800 dark:text-teal-200' },
+            ];
+            const accent = accents[idx % accents.length];
 
             return (
               <article
                 key={fact.id}
                 onClick={() => setExpandedId(isOpen ? null : fact.id)}
-                className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-navy-600/40 transition-colors cursor-pointer"
+                className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70 hover:border-navy-600/35 hover:shadow-md transition-all cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                  <span className="text-5xl font-bold text-slate-800 tabular-nums leading-none">
+                  <span className={`text-5xl font-bold tabular-nums leading-none ${accent.num}`}>
                     {toLocalDigits(fact.id, lang)}
                   </span>
                   <span
-                    className={`w-12 h-12 rounded-full border-2 border-slate-700 flex items-center justify-center text-slate-800 transition-transform duration-200 shrink-0 ${
-                      isOpen ? 'rotate-180 bg-navy-800 border-navy-800 text-white' : ''
+                    className={`w-11 h-11 rounded-full border-2 flex items-center justify-center transition-all duration-200 shrink-0 ${
+                      isOpen
+                        ? 'rotate-180 bg-navy-800 border-navy-800 text-white'
+                        : accent.ring
                     }`}
                   >
-                    <ArrowDown className="w-6 h-6" strokeWidth={2.5} />
+                    <ArrowDown className="w-5 h-5" strokeWidth={2.4} />
                   </span>
                 </div>
 
                 <h2 className="text-lg font-bold text-slate-900 mt-4">
-                  {lang === 'bn' ? fact.titleBn : fact.titleEn}
+                  {t4(
+                    lang,
+                    fact.titleBn,
+                    fact.titleEn,
+                    LIFE_FACTS_I18N[fact.id]?.hi.title ?? fact.titleEn,
+                    LIFE_FACTS_I18N[fact.id]?.es.title ?? fact.titleEn
+                  )}
                 </h2>
                 <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                  {lang === 'bn' ? fact.bodyBn : fact.bodyEn}
+                  {t4(
+                    lang,
+                    fact.bodyBn,
+                    fact.bodyEn,
+                    LIFE_FACTS_I18N[fact.id]?.hi.body ?? fact.bodyEn,
+                    LIFE_FACTS_I18N[fact.id]?.es.body ?? fact.bodyEn
+                  )}
                 </p>
 
                 {isOpen && age?.isValid && (
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-baseline justify-between gap-3">
                     <span className="text-xs font-medium text-slate-500">
-                      {lang === 'bn' ? fact.personalLabelBn : fact.personalLabelEn}
+                      {t4(
+                        lang,
+                        fact.personalLabelBn,
+                        fact.personalLabelEn,
+                        LIFE_FACTS_I18N[fact.id]?.hi.personalLabel ?? fact.personalLabelEn,
+                        LIFE_FACTS_I18N[fact.id]?.es.personalLabel ?? fact.personalLabelEn
+                      )}
                     </span>
                     <span className="text-base font-bold text-navy-800 tabular-nums shrink-0">
                       {formatPersonal(personalVal, fact.unit)}
@@ -371,16 +445,34 @@ export function LifeFactsView({ lang, dob }: LifeFactsViewProps) {
                     </div>
 
                     <h3 className="text-lg font-bold text-slate-900 mt-4">
-                      {lang === 'bn' ? fact.titleBn : fact.titleEn}
+                      {t4(
+                        lang,
+                        fact.titleBn,
+                        fact.titleEn,
+                        LIFE_FACTS_I18N[fact.id]?.hi.title ?? fact.titleEn,
+                        LIFE_FACTS_I18N[fact.id]?.es.title ?? fact.titleEn
+                      )}
                     </h3>
                     <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                      {lang === 'bn' ? fact.bodyBn : fact.bodyEn}
+                      {t4(
+                        lang,
+                        fact.bodyBn,
+                        fact.bodyEn,
+                        LIFE_FACTS_I18N[fact.id]?.hi.body ?? fact.bodyEn,
+                        LIFE_FACTS_I18N[fact.id]?.es.body ?? fact.bodyEn
+                      )}
                     </p>
 
                     {isOpen && age?.isValid && (
                       <div className="mt-4 pt-3 border-t border-slate-100 flex items-baseline justify-between gap-3">
                         <span className="text-xs font-medium text-slate-500">
-                          {lang === 'bn' ? fact.personalLabelBn : fact.personalLabelEn}
+                          {t4(
+                            lang,
+                            fact.personalLabelBn,
+                            fact.personalLabelEn,
+                            LIFE_FACTS_I18N[fact.id]?.hi.personalLabel ?? fact.personalLabelEn,
+                            LIFE_FACTS_I18N[fact.id]?.es.personalLabel ?? fact.personalLabelEn
+                          )}
                         </span>
                         <span className="text-base font-bold text-navy-800 tabular-nums shrink-0">
                           {formatPersonal(personalVal, fact.unit)}

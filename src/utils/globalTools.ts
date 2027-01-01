@@ -732,9 +732,20 @@ export function calcWorkingDaysWithHolidays(
 
 export function formatShortGap(ymd: YMD, lang: Lang): string {
   const parts: string[] = [];
-  if (ymd.years > 0) parts.push(lang === 'bn' ? `${ymd.years} বছর` : `${ymd.years}y`);
-  if (ymd.months > 0) parts.push(lang === 'bn' ? `${ymd.months} মাস` : `${ymd.months}m`);
-  if (ymd.days > 0 || parts.length === 0)
-    parts.push(lang === 'bn' ? `${ymd.days} দিন` : `${ymd.days}d`);
+  if (ymd.years > 0) {
+    parts.push(
+      lang === 'bn' ? `${ymd.years} বছর` : lang === 'hi' ? `${ymd.years} वर्ष` : lang === 'es' ? `${ymd.years}a` : `${ymd.years}y`
+    );
+  }
+  if (ymd.months > 0) {
+    parts.push(
+      lang === 'bn' ? `${ymd.months} মাস` : lang === 'hi' ? `${ymd.months} माह` : `${ymd.months}m`
+    );
+  }
+  if (ymd.days > 0 || parts.length === 0) {
+    parts.push(
+      lang === 'bn' ? `${ymd.days} দিন` : lang === 'hi' ? `${ymd.days} दिन` : `${ymd.days}d`
+    );
+  }
   return parts.join(' ');
 }

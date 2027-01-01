@@ -1,5 +1,5 @@
 import { AgeResult, Lang } from '../types';
-import { formatDisplayDate, formatNumber, toLocalDigits } from './i18n';
+import { formatDisplayDate, formatNumber, t4, toLocalDigits } from './i18n';
 
 export type WishCardTemplateId =
   | 'celebration'
@@ -17,10 +17,16 @@ export interface CardOccasionMeta {
   id: CardOccasionId;
   labelBn: string;
   labelEn: string;
+  labelHi: string;
+  labelEs: string;
   headlineBn: string;
   headlineEn: string;
+  headlineHi: string;
+  headlineEs: string;
   storyHeadlineBn: string;
   storyHeadlineEn: string;
+  storyHeadlineHi: string;
+  storyHeadlineEs: string;
 }
 
 export const CARD_OCCASIONS: CardOccasionMeta[] = [
@@ -28,46 +34,76 @@ export const CARD_OCCASIONS: CardOccasionMeta[] = [
     id: 'birthday',
     labelBn: 'জন্মদিন',
     labelEn: 'Birthday',
+    labelHi: 'जन्मदिन',
+    labelEs: 'Cumpleaños',
     headlineBn: 'শুভ জন্মদিন!',
     headlineEn: 'HAPPY BIRTHDAY',
+    headlineHi: 'जन्मदिन मुबारक!',
+    headlineEs: '¡FELIZ CUMPLEAÑOS!',
     storyHeadlineBn: 'শুভ জন্মদিন ও মাইলস্টোন',
     storyHeadlineEn: 'BIRTHDAY MILESTONE',
+    storyHeadlineHi: 'जन्मदिन माइलस्टोन',
+    storyHeadlineEs: 'HITO DE CUMPLEAÑOS',
   },
   {
     id: 'anniversary',
     labelBn: 'বার্ষিকী',
     labelEn: 'Anniversary',
+    labelHi: 'वर्षगांठ',
+    labelEs: 'Aniversario',
     headlineBn: 'শুভ বিবাহবার্ষিকী!',
     headlineEn: 'HAPPY ANNIVERSARY',
+    headlineHi: 'शुभ वर्षगांठ!',
+    headlineEs: '¡FELIZ ANIVERSARIO!',
     storyHeadlineBn: 'শুভ বিবাহবার্ষিকী',
     storyHeadlineEn: 'ANNIVERSARY CELEBRATION',
+    storyHeadlineHi: 'वर्षगांठ उत्सव',
+    storyHeadlineEs: 'CELEBRACIÓN DE ANIVERSARIO',
   },
   {
     id: 'baby',
     labelBn: 'নতুন শিশু',
     labelEn: 'New Baby',
+    labelHi: 'नन्हा शिशु',
+    labelEs: 'Bebé',
     headlineBn: 'আশীর্বাদ ও ভালোবাসা!',
     headlineEn: 'WELCOME LITTLE STAR',
+    headlineHi: 'स्वागत है नन्हे सितारे!',
+    headlineEs: '¡BIENVENIDA ESTRELLITA!',
     storyHeadlineBn: 'ছোট্ট সোনামণির জন্য দোয়া',
     storyHeadlineEn: 'LITTLE STAR MILESTONE',
+    storyHeadlineHi: 'नन्हे सितारे का माइलस्टोन',
+    storyHeadlineEs: 'HITO DEL BEBÉ',
   },
   {
     id: 'wishes',
     labelBn: 'শুভকামনা',
     labelEn: 'Best Wishes',
+    labelHi: 'शुभकामनाएँ',
+    labelEs: 'Buenos deseos',
     headlineBn: 'আন্তরিক শুভেচ্ছা!',
     headlineEn: 'WARMEST WISHES',
+    headlineHi: 'हार्दिक शुभकामनाएँ!',
+    headlineEs: 'CON TODO CARIÑO',
     storyHeadlineBn: 'ভালোবাসা ও শুভকামনা',
     storyHeadlineEn: 'WITH WARMEST WISHES',
+    storyHeadlineHi: 'ढेर सारी शुभकामनाएँ',
+    storyHeadlineEs: 'MEJORES DESEOS',
   },
   {
     id: 'congrats',
     labelBn: 'অভিনন্দন',
     labelEn: 'Congrats',
+    labelHi: 'बधाई',
+    labelEs: 'Felicidades',
     headlineBn: 'অসংখ্য অভিনন্দন!',
     headlineEn: 'CONGRATULATIONS',
+    headlineHi: 'हार्दिक बधाई!',
+    headlineEs: '¡FELICITACIONES!',
     storyHeadlineBn: 'দারুণ সাফল্যে অভিনন্দন',
     storyHeadlineEn: 'PROUD MILESTONE',
+    storyHeadlineHi: 'गौरवशाली उपलब्धि',
+    storyHeadlineEs: 'GRAN LOGRO',
   },
 ];
 
@@ -75,6 +111,8 @@ export interface CardThemeSpec {
   id: WishCardTemplateId;
   labelBn: string;
   labelEn: string;
+  labelHi: string;
+  labelEs: string;
   previewBg: string;
   previewAccent: string;
   previewText: string;
@@ -87,6 +125,8 @@ export const CARD_THEMES: CardThemeSpec[] = [
     id: 'celebration',
     labelBn: 'পার্টি ও বেলুন',
     labelEn: 'Festive Cake',
+    labelHi: 'उत्सव केक',
+    labelEs: 'Pastel festivo',
     previewBg: 'linear-gradient(135deg, #1E3A8A 0%, #7C3AED 55%, #DB2777 100%)',
     previewAccent: '#FDE047',
     previewText: '#FFFFFF',
@@ -95,6 +135,8 @@ export const CARD_THEMES: CardThemeSpec[] = [
     id: 'floral_cream',
     labelBn: 'ফ্লোরাল ক্রিম',
     labelEn: 'Floral Ivory',
+    labelHi: 'फ्लोरल क्रीम',
+    labelEs: 'Marfil floral',
     previewBg: 'linear-gradient(135deg, #FFFDF7 0%, #F7EFE1 100%)',
     previewAccent: '#B45309',
     previewText: '#3F2E21',
@@ -104,6 +146,8 @@ export const CARD_THEMES: CardThemeSpec[] = [
     id: 'navy_modern',
     labelBn: 'মডার্ন এডিটোরিয়াল',
     labelEn: 'Modern Split',
+    labelHi: 'मॉडर्न स्प्लिट',
+    labelEs: 'Moderno editorial',
     previewBg: 'linear-gradient(135deg, #071E36 0%, #0E3F6E 100%)',
     previewAccent: '#F59E0B',
     previewText: '#FFFFFF',
@@ -112,6 +156,8 @@ export const CARD_THEMES: CardThemeSpec[] = [
     id: 'rose_romantic',
     labelBn: 'রোমান্টিক রোজ',
     labelEn: 'Rose Bokeh',
+    labelHi: 'रोमांटिक रोज़',
+    labelEs: 'Rosa romántico',
     previewBg: 'linear-gradient(135deg, #831843 0%, #BE185D 55%, #F472B6 100%)',
     previewAccent: '#FFE4E6',
     previewText: '#FFFFFF',
@@ -120,6 +166,8 @@ export const CARD_THEMES: CardThemeSpec[] = [
     id: 'pastel_kids',
     labelBn: 'রঙিন কিডস',
     labelEn: 'Pastel Party',
+    labelHi: 'पेस्टल पार्टी',
+    labelEs: 'Fiesta pastel',
     previewBg: 'linear-gradient(135deg, #E0F2FE 0%, #FCE7F3 52%, #FEF3C7 100%)',
     previewAccent: '#0284C7',
     previewText: '#1E293B',
@@ -129,6 +177,8 @@ export const CARD_THEMES: CardThemeSpec[] = [
     id: 'emerald_heritage',
     labelBn: 'রাজকীয় আর্চ',
     labelEn: 'Emerald Arch',
+    labelHi: 'रॉयल एमराल्ड',
+    labelEs: 'Arco esmeralda',
     previewBg: 'linear-gradient(135deg, #022C22 0%, #065F46 60%, #047857 100%)',
     previewAccent: '#FCD34D',
     previewText: '#FEF9C3',
@@ -138,6 +188,8 @@ export const CARD_THEMES: CardThemeSpec[] = [
     id: 'royal_gold',
     labelBn: 'রয়াল গোল্ড গালা',
     labelEn: 'Royal Art Deco',
+    labelHi: 'रॉयल गोल्ड',
+    labelEs: 'Dorado real',
     previewBg: 'linear-gradient(135deg, #0B1020 0%, #1E1B4B 60%, #312E81 100%)',
     previewAccent: '#FACC15',
     previewText: '#FEF08A',
@@ -147,6 +199,8 @@ export const CARD_THEMES: CardThemeSpec[] = [
     id: 'aurora_glass',
     labelBn: 'অরোরা নাইট',
     labelEn: 'Cosmic Aurora',
+    labelHi: 'कॉस्मिक ऑरोरा',
+    labelEs: 'Aurora cósmica',
     previewBg: 'linear-gradient(135deg, #020617 0%, #0F766E 55%, #4338CA 100%)',
     previewAccent: '#5EEAD4',
     previewText: '#FFFFFF',
@@ -1023,7 +1077,7 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
 
   const palette = paintThemeBackdrop(ctx, themeId, width, height, isStory);
   const occ = CARD_OCCASIONS.find((o) => o.id === occasion) || CARD_OCCASIONS[0];
-  const cleanName = recipientName.trim() || (lang === 'bn' ? 'প্রিয়জন' : 'Dear Friend');
+  const cleanName = recipientName.trim() || t4(lang, 'প্রিয়জন', 'Dear Friend', 'प्रिय मित्र', 'Querido amigo');
   const cleanSender = senderName.trim();
 
   if (!isStory) {
@@ -1053,10 +1107,13 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#FDE68A';
         ctx.font = `700 20px ${FONT_STACK}`;
-        const pill =
-          lang === 'bn'
-            ? `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'bn')}তম জন্মদিন`
-            : `Turning ${ageInfo.nextBirthday.turningAge}`;
+        const pill = t4(
+          lang,
+          `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'bn')}তম জন্মদিন`,
+          `Turning ${ageInfo.nextBirthday.turningAge}`,
+          `${ageInfo.nextBirthday.turningAge}वां जन्मदिन`,
+          `Cumple ${ageInfo.nextBirthday.turningAge}`
+        );
         ctx.fillText(pill, avatarX, avatarY + avatarR + 54);
       }
 
@@ -1069,7 +1126,7 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
 
       ctx.fillStyle = palette.headline;
       ctx.font = `700 22px ${FONT_STACK}`;
-      ctx.fillText(lang === 'bn' ? occ.headlineBn : occ.headlineEn, lx, 152);
+      ctx.fillText(t4(lang, occ.headlineBn, occ.headlineEn, occ.headlineHi, occ.headlineEs), lx, 152);
 
       ctx.fillStyle = palette.name;
       ctx.font = `700 56px ${FONT_STACK}`;
@@ -1094,7 +1151,7 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
       if (!hideBrandFooter) {
         ctx.fillStyle = palette.footer;
         ctx.font = `500 17px ${FONT_STACK}`;
-        ctx.fillText(lang === 'bn' ? 'বয়স ক্যালকুলেটর' : 'Age Calculator', lx, 558);
+        ctx.fillText(t4(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator', 'आयु कैलकुलेटर', 'Calculadora de Edad'), lx, 558);
       }
       return;
     }
@@ -1138,7 +1195,7 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
     const headY = themeId === 'celebration' && !photoImg && occasion === 'birthday' ? 206 : 216;
     ctx.fillStyle = palette.headline;
     ctx.font = `700 22px ${FONT_STACK}`;
-    ctx.fillText(lang === 'bn' ? occ.headlineBn : occ.headlineEn, width / 2, headY);
+    ctx.fillText(t4(lang, occ.headlineBn, occ.headlineEn, occ.headlineHi, occ.headlineEs), width / 2, headY);
 
     ctx.fillStyle = palette.name;
     ctx.font = `700 54px ${FONT_STACK}`;
@@ -1170,9 +1227,13 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
       ctx.font = `500 18px ${FONT_STACK}`;
       const label =
         occasion === 'birthday'
-          ? lang === 'bn'
-            ? `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'bn')}তম জন্মদিন · ${formatDisplayDate(ageInfo.dob, 'bn')}`
-            : `Turning ${ageInfo.nextBirthday.turningAge} · ${formatDisplayDate(ageInfo.dob, 'en')}`
+          ? t4(
+              lang,
+              `${toLocalDigits(ageInfo.nextBirthday.turningAge, 'bn')}তম জন্মদিন · ${formatDisplayDate(ageInfo.dob, 'bn')}`,
+              `Turning ${ageInfo.nextBirthday.turningAge} · ${formatDisplayDate(ageInfo.dob, 'en')}`,
+              `${ageInfo.nextBirthday.turningAge}वां जन्मदिन · ${formatDisplayDate(ageInfo.dob, 'hi')}`,
+              `Cumple ${ageInfo.nextBirthday.turningAge} · ${formatDisplayDate(ageInfo.dob, 'es')}`
+            )
           : formatDisplayDate(ageInfo.dob, lang);
       ctx.fillText(label, width / 2, metaY);
     }
@@ -1180,7 +1241,7 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
     if (!hideBrandFooter) {
       ctx.fillStyle = palette.footer;
       ctx.font = `500 16px ${FONT_STACK}`;
-      ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 540);
+      ctx.fillText(t4(lang, '— বয়স ক্যালকুলেটর', '— Age Calculator', '— आयु कैलकुलेटर', '— Calculadora de Edad'), width / 2, 540);
     }
     return;
   }
@@ -1217,7 +1278,7 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
 
   ctx.fillStyle = palette.headline;
   ctx.font = `700 34px ${FONT_STACK}`;
-  ctx.fillText(lang === 'bn' ? occ.storyHeadlineBn : occ.storyHeadlineEn, width / 2, 470);
+  ctx.fillText(t4(lang, occ.storyHeadlineBn, occ.storyHeadlineEn, occ.storyHeadlineHi, occ.storyHeadlineEs), width / 2, 470);
 
   ctx.fillStyle = palette.name;
   ctx.font = `700 84px ${FONT_STACK}`;
@@ -1231,9 +1292,9 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
     ctx.fill();
 
     const cols = [
-      { label: lang === 'bn' ? 'বয়স' : 'Age', val: toLocalDigits(ageInfo.ymd.years, lang) },
-      { label: lang === 'bn' ? 'মোট দিন' : 'Days Lived', val: formatNumber(ageInfo.totalDays, lang) },
-      { label: lang === 'bn' ? 'আগামী' : 'Next Bday', val: `${toLocalDigits(ageInfo.nextBirthday.daysRemaining, lang)}${lang === 'bn' ? ' দি' : 'd'}` },
+      { label: t4(lang, 'বয়স', 'Age', 'आयु', 'Edad'), val: toLocalDigits(ageInfo.ymd.years, lang) },
+      { label: t4(lang, 'মোট দিন', 'Days Lived', 'कुल दिन', 'Días'), val: formatNumber(ageInfo.totalDays, lang) },
+      { label: t4(lang, 'আগামী', 'Next Bday', 'अगला', 'Próx.'), val: `${toLocalDigits(ageInfo.nextBirthday.daysRemaining, lang)}${t4(lang, ' দি', 'd', ' दि', 'd')}` },
     ];
     cols.forEach((col, i) => {
       const cx = 128 + ((width - 256) / 3) * (i + 0.5);
@@ -1274,7 +1335,7 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
     ctx.fillStyle = palette.muted;
     ctx.font = `500 25px ${FONT_STACK}`;
     ctx.fillText(
-      lang === 'bn' ? 'স্ক্যান করে বয়স ও মাইলস্টোন দেখুন' : 'Scan to view age & milestones',
+      t4(lang, 'স্ক্যান করে বয়স ও মাইলস্টোন দেখুন', 'Scan to view age & milestones', 'आयु और माइलस्टोन देखने के लिए स्कैन करें', 'Escanea para ver edad e hitos'),
       width / 2,
       1718
     );
@@ -1283,6 +1344,6 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
   if (!hideBrandFooter) {
     ctx.fillStyle = palette.footer;
     ctx.font = `500 24px ${FONT_STACK}`;
-    ctx.fillText(lang === 'bn' ? '— বয়স ক্যালকুলেটর' : '— Age Calculator', width / 2, 1782);
+    ctx.fillText(t4(lang, '— বয়স ক্যালকুলেটর', '— Age Calculator', '— आयु कैलकुलेटर', '— Calculadora de Edad'), width / 2, 1782);
   }
 }

@@ -55,6 +55,7 @@ import {
   formatNumber,
   getWeekdayName,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import {
@@ -351,11 +352,11 @@ export function AgeCalculatorView({
           <div className="flex items-center gap-1 p-1 mb-5 rounded-full bg-navy-900/60 max-w-xl mx-auto overflow-x-auto">
             {(
               [
-                { id: 'age', bn: 'বয়স', en: 'Age', isPro: false },
-                { id: 'job', bn: 'চাকরি', en: 'Eligibility', isPro: true },
-                { id: 'diff', bn: 'পার্থক্য', en: 'Compare', isPro: false },
-                { id: 'dateMath', bn: 'তারিখ ±', en: 'Date ±', isPro: false },
-                { id: 'work', bn: 'অবসর', en: 'Work/Retire', isPro: true },
+                { id: 'age', bn: 'বয়স', en: 'Age', hi: 'आयु', es: 'Edad', isPro: false },
+                { id: 'job', bn: 'চাকরি', en: 'Eligibility', hi: 'पात्रता', es: 'Elegib.', isPro: true },
+                { id: 'diff', bn: 'পার্থক্য', en: 'Compare', hi: 'तुलना', es: 'Comparar', isPro: false },
+                { id: 'dateMath', bn: 'তারিখ ±', en: 'Date ±', hi: 'तारीख ±', es: 'Fecha ±', isPro: false },
+                { id: 'work', bn: 'অবসর', en: 'Work/Retire', hi: 'सेवानिवृत्ति', es: 'Jubilación', isPro: true },
               ] as const
             ).map((item) => (
               <button
@@ -373,7 +374,7 @@ export function AgeCalculatorView({
                     : 'text-sky-100 hover:text-white'
                 }`}
               >
-                <span>{lang === 'bn' ? item.bn : item.en}</span>
+                <span>{t4(lang, item.bn, item.en, item.hi, item.es)}</span>
                 {item.isPro && (
                   <Crown
                     className={`w-3 h-3 shrink-0 ${
@@ -532,9 +533,9 @@ export function AgeCalculatorView({
                 </>
               ) : (
                 <>
-                  Today:{' '}
+                  {t(lang, 'আজ:', 'Today:')}{' '}
                   <strong className="font-semibold text-slate-900">
-                    {formatCompactBirthday(todayDate, 'en')}
+                    {formatCompactBirthday(todayDate, lang)}
                   </strong>{' '}
                   <span className="text-slate-400">·</span>{' '}
                   <span className="text-slate-600">
@@ -553,18 +554,22 @@ export function AgeCalculatorView({
                 <CalendarClock className="w-4 h-4 shrink-0" />
                 <span className="truncate max-w-[230px]">
                   {nearestUpcoming.countdown.isToday
-                    ? t(
+                    ? t4(
                         lang,
                         `আজই ${nearestUpcoming.entry.name}!`,
-                        `${nearestUpcoming.entry.name} is today!`
+                        `${nearestUpcoming.entry.name} is today!`,
+                        `आज ${nearestUpcoming.entry.name} का दिन है!`,
+                        `¡Hoy es ${nearestUpcoming.entry.name}!`
                       )
-                    : t(
+                    : t4(
                         lang,
                         `${nearestUpcoming.entry.name} (${toLocalDigits(
                           nearestUpcoming.countdown.daysRemaining,
                           'bn'
                         )} দিন পর)`,
-                        `${nearestUpcoming.entry.name} (in ${nearestUpcoming.countdown.daysRemaining}d)`
+                        `${nearestUpcoming.entry.name} (in ${nearestUpcoming.countdown.daysRemaining}d)`,
+                        `${nearestUpcoming.entry.name} (${nearestUpcoming.countdown.daysRemaining} दिन बाद)`,
+                        `${nearestUpcoming.entry.name} (en ${nearestUpcoming.countdown.daysRemaining}d)`
                       )}
                 </span>
                 {upcomingStrip.length > 1 && (
@@ -672,10 +677,12 @@ export function AgeCalculatorView({
                       </h2>
                     </div>
                     <span className="text-xs font-medium text-slate-500 tabular-nums">
-                      {t(
+                      {t4(
                         lang,
                         `${toLocalDigits(result.totalMonths, 'bn')} মাস পূর্ণ`,
-                        `${result.totalMonths} mo completed`
+                        `${result.totalMonths} mo completed`,
+                        `${result.totalMonths} माह पूर्ण`,
+                        `${result.totalMonths} meses cumplidos`
                       )}
                     </span>
                   </div>
@@ -686,13 +693,15 @@ export function AgeCalculatorView({
                         {t(lang, 'মোট সপ্তাহ ও দিন', 'Age in Weeks & Days')}
                       </div>
                       <div className="text-xl font-bold text-slate-900 mt-1 tabular-nums">
-                        {t(
+                        {t4(
                           lang,
                           `${toLocalDigits(babyInfo.totalWeeks, 'bn')} সপ্তাহ ${toLocalDigits(
                             babyInfo.remDays,
                             'bn'
                           )} দিন`,
-                          `${babyInfo.totalWeeks} weeks ${babyInfo.remDays} days`
+                          `${babyInfo.totalWeeks} weeks ${babyInfo.remDays} days`,
+                          `${babyInfo.totalWeeks} सप्ताह ${babyInfo.remDays} दिन`,
+                          `${babyInfo.totalWeeks} sem ${babyInfo.remDays} días`
                         )}
                       </div>
                     </div>
@@ -702,16 +711,12 @@ export function AgeCalculatorView({
                         {t(lang, 'পরবর্তী মাস পূর্তি', 'Next Monthly Milestone')}
                       </div>
                       <div className="text-base font-bold text-slate-900 mt-1 tabular-nums">
-                        {t(
+                        {t4(
                           lang,
-                          `${toLocalDigits(babyInfo.nextMonthIndex, 'bn')} মাস — ${formatCompactBirthday(
-                            babyInfo.nextMonthDate,
-                            'bn'
-                          )}`,
-                          `${babyInfo.nextMonthIndex} mo — ${formatCompactBirthday(
-                            babyInfo.nextMonthDate,
-                            'en'
-                          )}`
+                          `${toLocalDigits(babyInfo.nextMonthIndex, 'bn')} মাস — ${formatCompactBirthday(babyInfo.nextMonthDate, 'bn')}`,
+                          `${babyInfo.nextMonthIndex} mo — ${formatCompactBirthday(babyInfo.nextMonthDate, 'en')}`,
+                          `${babyInfo.nextMonthIndex} माह — ${formatCompactBirthday(babyInfo.nextMonthDate, 'hi')}`,
+                          `${babyInfo.nextMonthIndex} meses — ${formatCompactBirthday(babyInfo.nextMonthDate, 'es')}`
                         )}
                       </div>
                     </div>
@@ -754,49 +759,59 @@ export function AgeCalculatorView({
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-                {/* LEFT COLUMN: Age Card */}
-                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/70">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
-                    <h2 className="text-base font-semibold text-navy-900">
-                      {t(lang, 'বয়স', 'Age')}
-                    </h2>
-                    {personName.trim() && (
-                      <span className="text-xs font-medium text-slate-500 truncate max-w-[180px]">
-                        {personName.trim()}
-                      </span>
-                    )}
-                  </div>
+                {/* LEFT COLUMN: Hero Age Card */}
+                <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-200/70">
+                  <div className="hero-card-surface relative text-white px-6 pt-5 pb-6 overflow-hidden">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-12 -right-10 w-44 h-44 rounded-full bg-amber-300/18 blur-3xl"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -bottom-14 -left-10 w-40 h-40 rounded-full bg-sky-300/15 blur-3xl"
+                    />
+                    <div className="relative z-10 flex items-center justify-between pb-3 border-b border-white/15">
+                      <h2 className="text-base font-semibold text-white">
+                        {t(lang, 'বয়স', 'Age')}
+                      </h2>
+                      {personName.trim() && (
+                        <span className="text-xs font-medium text-sky-100/90 truncate max-w-[180px]">
+                          {personName.trim()}
+                        </span>
+                      )}
+                    </div>
 
-                  {/* Big centered YEARS | MONTHS | DAYS */}
-                  <div className="grid grid-cols-3 gap-2 py-6 text-center">
-                    <div>
-                      <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                        {t(lang, 'বছর', 'Years')}
+                    {/* Big centered YEARS | MONTHS | DAYS */}
+                    <div className="relative z-10 grid grid-cols-3 gap-2 pt-5 text-center">
+                      <div className="border-r border-white/15">
+                        <div className="text-[11px] font-semibold text-sky-100/80 tracking-wide uppercase">
+                          {t(lang, 'বছর', 'Years')}
+                        </div>
+                        <div className="text-4xl sm:text-5xl font-bold text-white tabular-nums mt-1.5 leading-none drop-shadow-xs">
+                          {toLocalDigits(result.ymd.years, lang)}
+                        </div>
                       </div>
-                      <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
-                        {toLocalDigits(result.ymd.years, lang)}
+                      <div className="border-r border-white/15">
+                        <div className="text-[11px] font-semibold text-sky-100/80 tracking-wide uppercase">
+                          {t(lang, 'মাস', 'Months')}
+                        </div>
+                        <div className="text-4xl sm:text-5xl font-bold text-white tabular-nums mt-1.5 leading-none drop-shadow-xs">
+                          {toLocalDigits(result.ymd.months, lang)}
+                        </div>
                       </div>
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                        {t(lang, 'মাস', 'Months')}
-                      </div>
-                      <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
-                        {toLocalDigits(result.ymd.months, lang)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                        {t(lang, 'দিন', 'Days')}
-                      </div>
-                      <div className="text-4xl sm:text-5xl font-bold text-slate-900 tabular-nums mt-1.5 leading-none">
-                        {toLocalDigits(result.ymd.days, lang)}
+                      <div>
+                        <div className="text-[11px] font-semibold text-sky-100/80 tracking-wide uppercase">
+                          {t(lang, 'দিন', 'Days')}
+                        </div>
+                        <div className="text-4xl sm:text-5xl font-bold text-amber-200 tabular-nums mt-1.5 leading-none drop-shadow-xs">
+                          {toLocalDigits(result.ymd.days, lang)}
+                        </div>
                       </div>
                     </div>
                   </div>
 
                   {/* Two-Column Divider Table */}
-                  <div className="pt-2 pb-4 border-t border-slate-100">
+                  <div className="px-6 pt-3 pb-4">
                     <dl className="divide-y divide-slate-50">
                       {[
                         {
@@ -866,7 +881,7 @@ export function AgeCalculatorView({
                   </div>
 
                   {/* Quiet metadata footer: Bangla date & Zodiac */}
-                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-slate-500">
+                  <div className="px-6 pt-3 pb-5 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-slate-500">
                     <span>
                       {t(lang, 'বাংলা তারিখ:', 'Bangla:')}{' '}
                       <strong className="font-medium text-slate-700 tabular-nums">
@@ -881,7 +896,7 @@ export function AgeCalculatorView({
                     <span>
                       {t(lang, 'রাশি:', 'Zodiac:')}{' '}
                       <strong className="font-medium text-slate-700">
-                        {lang === 'bn' ? result.zodiac.nameBn : result.zodiac.nameEn}
+                        {t(lang, result.zodiac.nameBn, result.zodiac.nameEn)}
                       </strong>
                     </span>
                   </div>
@@ -895,10 +910,12 @@ export function AgeCalculatorView({
                         {t(lang, 'পরবর্তী জন্মদিন', 'Next Birthday')}
                       </h2>
                       <span className="text-xs text-slate-500 tabular-nums">
-                        {t(
+                        {t4(
                           lang,
                           `${toLocalDigits(result.nextBirthday.turningAge, 'bn')}-এ পা দেবেন`,
-                          `Turning ${result.nextBirthday.turningAge}`
+                          `Turning ${result.nextBirthday.turningAge}`,
+                          `${result.nextBirthday.turningAge} वर्ष के होंगे`,
+                          `Cumple ${result.nextBirthday.turningAge}`
                         )}
                       </span>
                     </div>
@@ -908,23 +925,74 @@ export function AgeCalculatorView({
                         <div className="text-2xl font-bold text-navy-800">
                           {t(lang, 'আজই শুভ জন্মদিন!', 'Happy Birthday today!')}
                         </div>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {t(lang, 'বছরটি পূর্ণ হয়েছে (১০০%)', 'Year complete (100%)')}
+                        </p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-2 gap-4 max-w-xs mx-auto py-5 text-center">
-                        <div>
-                          <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                            {t(lang, 'মাস', 'Months')}
-                          </div>
-                          <div className="text-4xl font-bold text-slate-900 tabular-nums mt-1 leading-none">
-                            {toLocalDigits(result.nextBirthday.monthsRemaining, lang)}
+                      <div className="flex flex-col sm:flex-row items-center justify-center gap-5 py-5">
+                        {/* Circular Year Progress Ring */}
+                        <div className="relative w-24 h-24 shrink-0">
+                          <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90" aria-hidden="true">
+                            <defs>
+                              <linearGradient id="bdayRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stopColor="var(--color-navy-700)" />
+                                <stop offset="100%" stopColor="#f59e0b" />
+                              </linearGradient>
+                            </defs>
+                            <circle
+                              cx="50"
+                              cy="50"
+                              r="42"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="8"
+                              className="text-slate-100 dark:text-slate-800"
+                            />
+                            <circle
+                              cx="50"
+                              cy="50"
+                              r="42"
+                              fill="none"
+                              stroke="url(#bdayRingGrad)"
+                              strokeWidth="8"
+                              strokeLinecap="round"
+                              strokeDasharray={2 * Math.PI * 42}
+                              strokeDashoffset={
+                                2 *
+                                Math.PI *
+                                42 *
+                                (1 - Math.max(0, Math.min(100, result.nextBirthday.progressPercent)) / 100)
+                              }
+                              className="progress-ring-circle"
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <span className="text-lg font-bold text-slate-900 tabular-nums leading-none">
+                              {toLocalDigits(Math.round(result.nextBirthday.progressPercent), lang)}%
+                            </span>
+                            <span className="text-[10px] text-slate-500 mt-0.5 leading-none">
+                              {t(lang, 'পূর্ণ', 'done')}
+                            </span>
                           </div>
                         </div>
-                        <div>
-                          <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-                            {t(lang, 'দিন', 'Days')}
+
+                        <div className="grid grid-cols-2 gap-6 text-center">
+                          <div>
+                            <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
+                              {t(lang, 'মাস', 'Months')}
+                            </div>
+                            <div className="text-4xl font-bold text-slate-900 tabular-nums mt-1 leading-none">
+                              {toLocalDigits(result.nextBirthday.monthsRemaining, lang)}
+                            </div>
                           </div>
-                          <div className="text-4xl font-bold text-slate-900 tabular-nums mt-1 leading-none">
-                            {toLocalDigits(result.nextBirthday.daysAfterMonths, lang)}
+                          <div>
+                            <div className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
+                              {t(lang, 'দিন', 'Days')}
+                            </div>
+                            <div className="text-4xl font-bold text-navy-800 tabular-nums mt-1 leading-none">
+                              {toLocalDigits(result.nextBirthday.daysAfterMonths, lang)}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1077,10 +1145,12 @@ export function AgeCalculatorView({
                       {t(lang, 'জন্ম পরিচিতি ও জীবনের মাইলফলক', 'Birth Profile & Life Timeline')}
                     </h2>
                     <span className="text-xs font-medium text-slate-500 tabular-nums">
-                      {t(
+                      {t4(
                         lang,
                         `চলতি বছর পূর্ণ: ${toLocalDigits(result.nextBirthday.progressPercent, 'bn')}%`,
-                        `Year progress: ${result.nextBirthday.progressPercent}%`
+                        `Year progress: ${result.nextBirthday.progressPercent}%`,
+                        `वर्ष प्रगति: ${result.nextBirthday.progressPercent}%`,
+                        `Progreso anual: ${result.nextBirthday.progressPercent}%`
                       )}
                     </span>
                   </div>
@@ -1200,10 +1270,12 @@ export function AgeCalculatorView({
                             ? t(lang, 'অতিক্রান্ত', 'Completed')
                             : m.daysFromAsOf === 0
                             ? t(lang, 'আজই!', 'Today!')
-                            : t(
+                            : t4(
                                 lang,
                                 `${formatNumber(m.daysFromAsOf, 'bn')} দিন বাকি`,
-                                `In ${formatNumber(m.daysFromAsOf, 'en')}d`
+                                `In ${formatNumber(m.daysFromAsOf, 'en')}d`,
+                                `${formatNumber(m.daysFromAsOf, 'hi')} दिन शेष`,
+                                `En ${formatNumber(m.daysFromAsOf, 'es')}d`
                               )}
                         </div>
                       </li>
@@ -1225,10 +1297,12 @@ export function AgeCalculatorView({
               >
                 <span className="inline-flex items-center gap-2 text-sm font-semibold text-navy-900">
                   <History className="w-4 h-4" />
-                  {t(
+                  {t4(
                     lang,
                     `সাম্প্রতিক হিসাব (${toLocalDigits(history.length, 'bn')})`,
-                    `Recent Calculations (${history.length})`
+                    `Recent Calculations (${history.length})`,
+                    `हाल की गणनाएँ (${history.length})`,
+                    `Cálculos recientes (${history.length})`
                   )}
                 </span>
                 <ChevronDown

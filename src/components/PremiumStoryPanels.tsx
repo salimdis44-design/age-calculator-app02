@@ -31,6 +31,7 @@ import {
   formatYMD,
   getWeekdayName,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
@@ -127,7 +128,9 @@ export function AnniversaryPanel({
                 {t(
                   lang,
                   `${toLocalDigits(info.nextYear, 'bn')}তম বার্ষিকীর উপহার থিম`,
-                  `${info.nextYear}${info.nextYear === 1 ? 'st' : info.nextYear === 2 ? 'nd' : info.nextYear === 3 ? 'rd' : 'th'} Anniversary Gift`
+                  `${info.nextYear}${info.nextYear === 1 ? 'st' : info.nextYear === 2 ? 'nd' : info.nextYear === 3 ? 'rd' : 'th'} Anniversary Gift`,
+                  `${info.nextYear}वीं सालगिरह का उपहार थीम`,
+                  `Regalo de aniversario n.º ${info.nextYear}`
                 )}
               </span>
               <span className="text-xs font-medium text-slate-500 tabular-nums">
@@ -136,7 +139,9 @@ export function AnniversaryPanel({
                   : t(
                       lang,
                       `${toLocalDigits(info.age.nextBirthday.daysRemaining, 'bn')} দিন বাকি`,
-                      `${info.age.nextBirthday.daysRemaining}d left`
+                      `${info.age.nextBirthday.daysRemaining}d left`,
+                      `${info.age.nextBirthday.daysRemaining} दिन बाकी`,
+                      `faltan ${info.age.nextBirthday.daysRemaining}d`
                     )}
               </span>
             </div>
@@ -248,7 +253,9 @@ export function LuckyRepeatsPanel({
                 {t(
                   lang,
                   `বয়স হবে ${toLocalDigits(data.goldenAge, 'bn')} বছর (${data.goldenIsPast ? 'পার হয়েছে' : 'আসন্ন'})`,
-                  `Turning age ${data.goldenAge} (${data.goldenIsPast ? 'passed' : 'upcoming'})`
+                  `Turning age ${data.goldenAge} (${data.goldenIsPast ? 'passed' : 'upcoming'})`,
+                  `आयु ${data.goldenAge} वर्ष (${data.goldenIsPast ? 'बीत चुका' : 'आगामी'})`,
+                  `Cumples ${data.goldenAge} años (${data.goldenIsPast ? 'pasado' : 'próximo'})`
                 )}
               </div>
             </div>
@@ -271,7 +278,9 @@ export function LuckyRepeatsPanel({
               {t(
                 lang,
                 `আবার ${getWeekdayName(data.birthWeekday, 'bn')}-এ জন্মদিন পড়বে যেসব বছরে`,
-                `Upcoming birthdays on ${getWeekdayName(data.birthWeekday, 'en')} (birth weekday)`
+                `Upcoming birthdays on ${getWeekdayName(data.birthWeekday, 'en')} (birth weekday)`,
+                `${getWeekdayName(data.birthWeekday, 'hi')} को आने वाले अगले जन्मदिन`,
+                `Próximos cumpleaños en ${getWeekdayName(data.birthWeekday, 'es')}`
               )}
             </h4>
             {data.sameWeekdayUpcoming.length === 0 ? (
@@ -289,7 +298,7 @@ export function LuckyRepeatsPanel({
                       {toLocalDigits(item.year, lang)}
                     </div>
                     <div className="text-[11px] text-slate-600 tabular-nums">
-                      {t(lang, `${toLocalDigits(item.age, 'bn')} বছর`, `Age ${item.age}`)}
+                      {t(lang, `${toLocalDigits(item.age, 'bn')} বছর`, `Age ${item.age}`, `आयु ${item.age}`, `${item.age} años`)}
                     </div>
                   </div>
                 ))}
@@ -323,7 +332,7 @@ export function LuckyRepeatsPanel({
                     </span>
                   </span>
                   <span className="text-slate-600 tabular-nums">
-                    {t(lang, `${toLocalDigits(occ.age, 'bn')} বছর`, `Age ${occ.age}`)}
+                    {t(lang, `${toLocalDigits(occ.age, 'bn')} বছর`, `Age ${occ.age}`, `आयु ${occ.age}`, `${occ.age} años`)}
                     {occ.isSameWeekday ? (
                       <span className="ml-1.5 font-semibold text-navy-800">★</span>
                     ) : null}
@@ -401,21 +410,26 @@ export function LifeReportPanel({
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, 260);
 
+    const ff = 'Inter, "Noto Sans Bengali", "Noto Sans Devanagari", system-ui, sans-serif';
     ctx.fillStyle = '#FDE68A';
-    ctx.font = '600 24px Inter, system-ui, sans-serif';
+    ctx.font = `600 24px ${ff}`;
     ctx.textAlign = 'center';
     ctx.fillText(
-      lang === 'bn' ? 'ব্যক্তিগত লাইফ রিপোর্ট কার্ড' : 'PERSONAL LIFE REPORT',
+      t4(lang, 'ব্যক্তিগত লাইফ রিপোর্ট কার্ড', 'PERSONAL LIFE REPORT', 'व्यक्तिगत जीवन रिपोर्ट', 'INFORME PERSONAL DE VIDA'),
       w / 2,
       78
     );
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 50px Inter, system-ui, sans-serif';
-    ctx.fillText(name.trim() || (lang === 'bn' ? 'বয়স ক্যালকুলেটর' : 'Life Summary'), w / 2, 148);
+    ctx.font = `700 50px ${ff}`;
+    ctx.fillText(
+      name.trim() || t4(lang, 'বয়স ক্যালকুলেটর', 'Life Summary', 'आयु कैलकुलेटर', 'Resumen de Vida'),
+      w / 2,
+      148
+    );
 
     ctx.fillStyle = '#BAE6FD';
-    ctx.font = '500 28px Inter, system-ui, sans-serif';
+    ctx.font = `500 28px ${ff}`;
     ctx.fillText(
       `${formatYMD(report.age.ymd.years, report.age.ymd.months, report.age.ymd.days, lang)}`,
       w / 2,
@@ -434,26 +448,26 @@ export function LifeReportPanel({
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#64748B';
-      ctx.font = '500 24px Inter, system-ui, sans-serif';
+      ctx.font = `500 24px ${ff}`;
       ctx.fillText(label, 98, y + 51);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#0F172A';
-      ctx.font = '700 26px Inter, system-ui, sans-serif';
+      ctx.font = `700 26px ${ff}`;
       ctx.fillText(value, w - 98, y + 52);
     };
 
     const rows: Array<[string, string]> = [
-      [lang === 'bn' ? 'জন্ম তারিখ' : 'Date of Birth', formatDisplayDate(report.dob, lang)],
-      [lang === 'bn' ? 'জন্মবার' : 'Born On', getWeekdayName(report.age.birthDayOfWeek, lang)],
-      [lang === 'bn' ? 'মোট দিন' : 'Total Days Lived', `${formatNumber(report.age.totalDays, lang)} ${lang === 'bn' ? 'দিন' : 'days'}`],
-      [lang === 'bn' ? 'রাশি / চীনা রাশি' : 'Zodiac / Chinese', `${lang === 'bn' ? report.age.zodiac.nameBn : report.age.zodiac.nameEn} · ${report.chineseZodiac}`],
-      [lang === 'bn' ? 'প্রজন্ম' : 'Generation', report.generation],
-      [lang === 'bn' ? 'জন্মরত্ন ও ফুল' : 'Birthstone & Flower', `${report.birthstone} · ${report.birthFlower}`],
-      [lang === 'bn' ? 'জন্ম ঋতু / সপ্তাহ' : 'Season / ISO Week', `${report.birthSeason} · W${toLocalDigits(report.isoWeek, lang)}`],
-      [lang === 'bn' ? 'জন্মদিনের চাঁদ' : 'Birth Moon Phase', `${report.cosmic.moonOnBirth.emoji} ${lang === 'bn' ? report.cosmic.moonOnBirth.nameBn : report.cosmic.moonOnBirth.nameEn}`],
-      [lang === 'bn' ? 'মঙ্গল গ্রহে বয়স' : 'Age on Mars', `${toLocalDigits(report.planets.find((p) => p.id === 'mars')?.ageYears || '0', lang)} ${lang === 'bn' ? 'বছর' : 'yrs'}`],
-      [lang === 'bn' ? 'পৃথিবীর কক্ষপথ ভ্রমণ' : 'Earth Orbit Traveled', `${formatNumber(report.cosmic.earthOrbitMillionKm, lang)}M km`],
+      [t(lang, 'জন্ম তারিখ', 'Date of Birth'), formatDisplayDate(report.dob, lang)],
+      [t(lang, 'জন্মবার', 'Born On'), getWeekdayName(report.age.birthDayOfWeek, lang)],
+      [t(lang, 'মোট দিন', 'Total Days Lived'), `${formatNumber(report.age.totalDays, lang)} ${t(lang, 'দিন', 'days')}`],
+      [t(lang, 'রাশি ও চীনা রাশি', 'Zodiac / Chinese'), `${t(lang, report.age.zodiac.nameBn, report.age.zodiac.nameEn)} · ${report.chineseZodiac}`],
+      [t(lang, 'প্রজন্ম', 'Generation'), report.generation],
+      [t(lang, 'জন্মরত্ন ও ফুল', 'Birthstone & Flower'), `${report.birthstone} · ${report.birthFlower}`],
+      [t(lang, 'জন্ম ঋতু / সপ্তাহ', 'Season / ISO Week'), `${report.birthSeason} · W${toLocalDigits(report.isoWeek, lang)}`],
+      [t(lang, 'জন্মদিনের চাঁদ', 'Birth Moon Phase'), `${report.cosmic.moonOnBirth.emoji} ${t4(lang, report.cosmic.moonOnBirth.nameBn, report.cosmic.moonOnBirth.nameEn, report.cosmic.moonOnBirth.nameHi, report.cosmic.moonOnBirth.nameEs)}`],
+      [t(lang, 'মঙ্গল গ্রহে বয়স', 'Age on Mars'), `${toLocalDigits(report.planets.find((p) => p.id === 'mars')?.ageYears || '0', lang)} ${t(lang, 'বছর', 'yrs')}`],
+      [t(lang, 'পৃথিবীর কক্ষপথ ভ্রমণ', 'Earth Orbit Traveled'), `${formatNumber(report.cosmic.earthOrbitMillionKm, lang)}M km`],
     ];
 
     rows.forEach((r, idx) => drawRow(r[0], r[1], 304 + idx * 102));
@@ -530,11 +544,11 @@ export function LifeReportPanel({
                 [t(lang, 'বাংলা জন্ম তারিখ', 'Bangla DOB'), lang === 'bn' ? `${toLocalDigits(report.age.banglaDob.day, 'bn')} ${report.age.banglaDob.monthNameBn} ${toLocalDigits(report.age.banglaDob.year, 'bn')}` : `${report.age.banglaDob.day} ${report.age.banglaDob.monthNameEn} ${report.age.banglaDob.year}`],
                 [t(lang, 'হিজরি (আনুমানিক)', 'Hijri (approx.)'), lang === 'bn' ? `${toLocalDigits(report.hijri.day, 'bn')} ${report.hijri.monthNameBn} ${toLocalDigits(report.hijri.year, 'bn')}` : `${report.hijri.day} ${report.hijri.monthNameEn} ${report.hijri.year} AH`],
                 [t(lang, 'মোট জীবনকাল', 'Total Lived'), `${formatNumber(report.age.totalDays, lang)} ${t(lang, 'দিন', 'days')} · ${formatNumber(report.age.totalWeeks, lang)} ${t(lang, 'সপ্তাহ', 'wks')}`],
-                [t(lang, 'রাশি ও চীনা রাশি', 'Zodiac & Chinese'), `${lang === 'bn' ? report.age.zodiac.nameBn : report.age.zodiac.nameEn} · ${report.chineseZodiac}`],
+                [t(lang, 'রাশি ও চীনা রাশি', 'Zodiac & Chinese'), `${t(lang, report.age.zodiac.nameBn, report.age.zodiac.nameEn)} · ${report.chineseZodiac}`],
                 [t(lang, 'প্রজন্ম ও ঋতু', 'Generation & Season'), `${report.generation} · ${report.birthSeason}`],
                 [t(lang, 'জন্মরত্ন ও ফুল', 'Birthstone & Flower'), `${report.birthstone} · ${report.birthFlower}`],
                 [t(lang, 'বছরের দিন / ISO সপ্তাহ', 'Day of Year / Week'), `${toLocalDigits(report.dayOfYear, lang)} · W${toLocalDigits(report.isoWeek, lang)}`],
-                [t(lang, 'জন্মদিনের চাঁদ', 'Moon at Birth'), `${report.cosmic.moonOnBirth.emoji} ${lang === 'bn' ? report.cosmic.moonOnBirth.nameBn : report.cosmic.moonOnBirth.nameEn}`],
+                [t(lang, 'জন্মদিনের চাঁদ', 'Moon at Birth'), `${report.cosmic.moonOnBirth.emoji} ${t4(lang, report.cosmic.moonOnBirth.nameBn, report.cosmic.moonOnBirth.nameEn, report.cosmic.moonOnBirth.nameHi, report.cosmic.moonOnBirth.nameEs)}`],
                 [t(lang, 'পূর্ণিমা দেখেছেন', 'Full Moons Seen'), formatNumber(report.cosmic.fullMoonsSeen, lang)],
               ].map(([k, v]) => (
                 <div key={k} className="px-4 py-2.5 flex items-center justify-between gap-3">

@@ -13,8 +13,12 @@ interface PremiumGateProps {
   featureKey: PremiumFeatureKey;
   titleBn: string;
   titleEn: string;
+  titleHi?: string;
+  titleEs?: string;
   descriptionBn: string;
   descriptionEn: string;
+  descriptionHi?: string;
+  descriptionEs?: string;
   compact?: boolean;
   onUnlocked?: () => void;
   children: React.ReactNode;
@@ -31,8 +35,12 @@ export function PremiumGate({
   featureKey,
   titleBn,
   titleEn,
+  titleHi,
+  titleEs,
   descriptionBn,
   descriptionEn,
+  descriptionHi,
+  descriptionEs,
   compact = false,
   onUnlocked,
   children,
@@ -100,11 +108,11 @@ export function PremiumGate({
         </div>
 
         <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
-          {lang === 'bn' ? titleBn : titleEn}
+          {t(lang, titleBn, titleEn, titleHi, titleEs)}
         </h3>
 
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          {lang === 'bn' ? descriptionBn : descriptionEn}
+          {t(lang, descriptionBn, descriptionEn, descriptionHi, descriptionEs)}
         </p>
 
         {nativeAvailable ? (

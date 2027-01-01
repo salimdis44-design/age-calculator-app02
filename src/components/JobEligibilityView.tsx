@@ -8,6 +8,7 @@ import {
   formatYMD,
   getWeekdayName,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import { DateSelectorBar } from './DateSelectorBar';
@@ -21,16 +22,18 @@ interface Preset {
   id: string;
   labelBn: string;
   labelEn: string;
+  labelHi: string;
+  labelEs: string;
   min: number;
   max: number | null;
 }
 
 const PRESETS: Preset[] = [
-  { id: 'adult18', labelBn: 'প্রাপ্তবয়স্ক / ভোট (১৮+)', labelEn: 'Adult / Vote (18+)', min: 18, max: null },
-  { id: 'grad21', labelBn: 'স্নাতক / চাকরি (২১+)', labelEn: 'Graduate / Role (21+)', min: 21, max: null },
-  { id: 'std30', labelBn: 'সাধারণ (১৮–৩০)', labelEn: 'Standard (18–30)', min: 18, max: 30 },
-  { id: 'civil32', labelBn: 'সিভিল সার্ভিস / বিসিএস (২১–৩২)', labelEn: 'Civil Service (21–32)', min: 21, max: 32 },
-  { id: 'ext35', labelBn: 'সম্প্রসারিত (১৮–৩৫)', labelEn: 'Extended (18–35)', min: 18, max: 35 },
+  { id: 'adult18', labelBn: 'প্রাপ্তবয়স্ক / ভোট (১৮+)', labelEn: 'Adult / Vote (18+)', labelHi: 'वयस्क / मतदान (18+)', labelEs: 'Adulto / Voto (18+)', min: 18, max: null },
+  { id: 'grad21', labelBn: 'স্নাতক / চাকরি (২১+)', labelEn: 'Graduate / Role (21+)', labelHi: 'स्नातक / नौकरी (21+)', labelEs: 'Graduado / Empleo (21+)', min: 21, max: null },
+  { id: 'std30', labelBn: 'সাধারণ (১৮–৩০)', labelEn: 'Standard (18–30)', labelHi: 'सामान्य (18–30)', labelEs: 'Estándar (18–30)', min: 18, max: 30 },
+  { id: 'civil32', labelBn: 'সিভিল সার্ভিস / বিসিএস (২১–৩২)', labelEn: 'Civil Service (21–32)', labelHi: 'सिविल सेवा (21–32)', labelEs: 'Servicio Civil (21–32)', min: 21, max: 32 },
+  { id: 'ext35', labelBn: 'সম্প্রসারিত (১৮–৩৫)', labelEn: 'Extended (18–35)', labelHi: 'विस्तारित (18–35)', labelEs: 'Extendido (18–35)', min: 18, max: 35 },
 ];
 
 export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps) {
@@ -85,7 +88,7 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
-                {lang === 'bn' ? p.labelBn : p.labelEn}
+                {t4(lang, p.labelBn, p.labelEn, p.labelHi, p.labelEs)}
               </button>
             ))}
           </div>
@@ -252,7 +255,9 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
                     {t(
                       lang,
                       `ন্যূনতম বয়স (${toLocalDigits(minYears, 'bn')} বছর) পূর্ণ হবে`,
-                      `Reaches minimum age (${minYears} yrs)`
+                      `Reaches minimum age (${minYears} yrs)`,
+                      `न्यूनतम आयु (${minYears} वर्ष) पूरी होगी`,
+                      `Alcanza edad mínima (${minYears} años)`
                     )}
                   </dt>
                   <dd className="font-semibold text-slate-900 tabular-nums">
@@ -269,7 +274,9 @@ export function JobEligibilityView({ lang, defaultDob }: JobEligibilityViewProps
                       {t(
                         lang,
                         `সর্বোচ্চ বয়স (${toLocalDigits(maxYears, 'bn')} বছর) শেষ হবে`,
-                        `Reaches maximum age (${maxYears} yrs)`
+                        `Reaches maximum age (${maxYears} yrs)`,
+                        `अधिकतम आयु (${maxYears} वर्ष) पूरी होगी`,
+                        `Alcanza edad máxima (${maxYears} años)`
                       )}
                     </dt>
                     <dd className="font-semibold text-slate-900 tabular-nums">

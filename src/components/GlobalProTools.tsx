@@ -23,6 +23,7 @@ import {
   formatDisplayDate,
   formatNumber,
   t,
+  t4,
   toLocalDigits,
 } from '../utils/i18n';
 import {
@@ -38,10 +39,10 @@ import { NativeAdSlot } from './NativeAdSlot';
 /* 1. Schengen / Rolling-Window Visa Day Counter                              */
 /* -------------------------------------------------------------------------- */
 const VISA_PRESETS = [
-  { id: 'schengen', labelBn: 'শেনজেন (৯০/১৮০)', labelEn: 'Schengen (90/180)', max: 90, win: 180 },
-  { id: 'jp', labelBn: 'জাপান/কোরিয়া (৯০/১৮০)', labelEn: '90 / 180 Standard', max: 90, win: 180 },
-  { id: 'custom30', labelBn: '৩০ / ৯০ দিন', labelEn: '30 / 90 Days', max: 30, win: 90 },
-  { id: 'custom180', labelBn: '১৮০ / ৩৬৫ দিন', labelEn: '180 / 365 Days', max: 180, win: 365 },
+  { id: 'schengen', labelBn: 'শেনজেন (৯০/১৮০)', labelEn: 'Schengen (90/180)', labelHi: 'शेंगेन (90/180)', labelEs: 'Schengen (90/180)', max: 90, win: 180 },
+  { id: 'jp', labelBn: 'জাপান/কোরিয়া (৯০/১৮০)', labelEn: '90 / 180 Standard', labelHi: '90 / 180 मानक', labelEs: '90 / 180 estándar', max: 90, win: 180 },
+  { id: 'custom30', labelBn: '৩০ / ৯০ দিন', labelEn: '30 / 90 Days', labelHi: '30 / 90 दिन', labelEs: '30 / 90 días', max: 30, win: 90 },
+  { id: 'custom180', labelBn: '১৮০ / ৩৬৫ দিন', labelEn: '180 / 365 Days', labelHi: '180 / 365 दिन', labelEs: '180 / 365 días', max: 180, win: 365 },
 ];
 
 export function VisaCounterPanel({
@@ -113,7 +114,7 @@ export function VisaCounterPanel({
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            {lang === 'bn' ? p.labelBn : p.labelEn}
+            {t4(lang, p.labelBn, p.labelEn, p.labelHi, p.labelEs)}
           </button>
         ))}
       </div>
@@ -142,7 +143,9 @@ export function VisaCounterPanel({
               {t(
                 lang,
                 `গত ${toLocalDigits(preset.win, 'bn')} দিনের হিসাব (${res.windowStartStr} → ${res.windowEndStr})`,
-                `Rolling ${preset.win}-day window (${res.windowStartStr} → ${res.windowEndStr})`
+                `Rolling ${preset.win}-day window (${res.windowStartStr} → ${res.windowEndStr})`,
+                `पिछले ${preset.win} दिनों की अवधि (${res.windowStartStr} → ${res.windowEndStr})`,
+                `Ventana móvil de ${preset.win} días (${res.windowStartStr} → ${res.windowEndStr})`
               )}
             </span>
           </div>
@@ -174,7 +177,13 @@ export function VisaCounterPanel({
               </div>
               {res.fullAllowanceDate && (
                 <div>
-                  {t(lang, `পূর্ণ ${toLocalDigits(preset.max, 'bn')} দিন মিলবে: `, `Full ${preset.max}-day reset: `)}
+                  {t(
+                    lang,
+                    `পূর্ণ ${toLocalDigits(preset.max, 'bn')} দিন মিলবে: `,
+                    `Full ${preset.max}-day reset: `,
+                    `पूर्ण ${preset.max} दिन रीसेट: `,
+                    `Reinicio completo de ${preset.max} días: `
+                  )}
                   <strong>{formatDisplayDate(res.fullAllowanceDate, lang)}</strong>
                 </div>
               )}
@@ -254,7 +263,7 @@ export function VisaCounterPanel({
                   </div>
                   <div className="text-xs text-slate-500 tabular-nums">
                     {tr.entryDate} → {tr.exitDate} ·{' '}
-                    {t(lang, `${toLocalDigits(span, 'bn')} দিন`, `${span}d`)}
+                    {t(lang, `${toLocalDigits(span, 'bn')} দিন`, `${span}d`, `${span} दि.`, `${span}d`)}
                   </div>
                 </div>
                 <button
@@ -285,12 +294,12 @@ export function VisaCounterPanel({
 /* -------------------------------------------------------------------------- */
 /* 2. Live Goal & Event Countdowns                                            */
 /* -------------------------------------------------------------------------- */
-const GOAL_CATEGORIES: Array<{ id: GoalCategory; bn: string; en: string }> = [
-  { id: 'exam', bn: 'পরীক্ষা', en: 'Exam' },
-  { id: 'wedding', bn: 'বিয়ে', en: 'Wedding' },
-  { id: 'travel', bn: 'ভ্রমণ', en: 'Travel' },
-  { id: 'launch', bn: 'লক্ষ্য / প্রজেক্ট', en: 'Launch' },
-  { id: 'other', bn: 'অন্যান্য', en: 'Other' },
+const GOAL_CATEGORIES: Array<{ id: GoalCategory; bn: string; en: string; hi: string; es: string }> = [
+  { id: 'exam', bn: 'পরীক্ষা', en: 'Exam', hi: 'परीक्षा', es: 'Examen' },
+  { id: 'wedding', bn: 'বিয়ে', en: 'Wedding', hi: 'शादी', es: 'Boda' },
+  { id: 'travel', bn: 'ভ্রমণ', en: 'Travel', hi: 'यात्रा', es: 'Viaje' },
+  { id: 'launch', bn: 'লক্ষ্য / প্রজেক্ট', en: 'Launch', hi: 'लक्ष्य / लॉन्च', es: 'Meta / Lanzamiento' },
+  { id: 'other', bn: 'অন্যান্য', en: 'Other', hi: 'अन्य', es: 'Otro' },
 ];
 
 export function GoalCountdownsPanel({
@@ -367,7 +376,7 @@ export function GoalCountdownsPanel({
                   : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
-              {lang === 'bn' ? c.bn : c.en}
+              {t4(lang, c.bn, c.en, c.hi, c.es)}
             </button>
           ))}
         </div>
@@ -428,7 +437,7 @@ export function GoalCountdownsPanel({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs text-navy-800 font-medium">
-                      {catMeta ? (lang === 'bn' ? catMeta.bn : catMeta.en) : ''} ·{' '}
+                      {catMeta ? t4(lang, catMeta.bn, catMeta.en, catMeta.hi, catMeta.es) : ''} ·{' '}
                       <span className="tabular-nums">
                         {target ? formatDisplayDate(target, lang) : g.targetDate}
                       </span>
@@ -464,17 +473,17 @@ export function GoalCountdownsPanel({
 
                 <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
                   {[
-                    { v: days, bn: 'দিন', en: 'Days' },
-                    { v: hrs, bn: 'ঘণ্টা', en: 'Hours' },
-                    { v: mins, bn: 'মিনিট', en: 'Mins' },
-                    { v: secs, bn: 'সেকেন্ড', en: 'Secs' },
+                    { v: days, bn: 'দিন', en: 'Days', hi: 'दिन', es: 'Días' },
+                    { v: hrs, bn: 'ঘণ্টা', en: 'Hours', hi: 'घंटे', es: 'Horas' },
+                    { v: mins, bn: 'মিনিট', en: 'Mins', hi: 'मिनट', es: 'Min' },
+                    { v: secs, bn: 'সেকেন্ড', en: 'Secs', hi: 'सेकंड', es: 'Seg' },
                   ].map((u) => (
                     <div key={u.en} className="rounded-xl bg-white border border-slate-200/80 py-2">
                       <div className="text-lg font-bold text-navy-900">
                         {formatNumber(u.v, lang)}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        {lang === 'bn' ? u.bn : u.en}
+                        {t4(lang, u.bn, u.en, u.hi, u.es)}
                       </div>
                     </div>
                   ))}
@@ -489,7 +498,9 @@ export function GoalCountdownsPanel({
                     : t(
                         lang,
                         `অগ্রগতি: ${toLocalDigits(pct, 'bn')}%`,
-                        `Progress: ${pct}%`
+                        `Progress: ${pct}%`,
+                        `प्रगति: ${pct}%`,
+                        `Progreso: ${pct}%`
                       )}
                 </div>
               </li>
@@ -653,7 +664,9 @@ export function ReminderSettingsPanel({
           {t(
             lang,
             `সব জন্মদিন ক্যালেন্ডারে এক্সপোর্ট (${toLocalDigits(birthdays.length, 'bn')})`,
-            `Export All Birthdays (.ics) (${birthdays.length})`
+            `Export All Birthdays (.ics) (${birthdays.length})`,
+            `सभी जन्मदिन एक्सपोर्ट करें (.ics) (${birthdays.length})`,
+            `Exportar todos los cumpleaños (.ics) (${birthdays.length})`
           )}
         </button>
       </div>

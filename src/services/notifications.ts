@@ -1,6 +1,7 @@
 import { EventType, Lang, SavedBirthday } from '../types';
 import { EVENT_TYPE_LABELS } from '../data/wishes';
 import { daysInMonth, getTodayDate, parseLocalDate, toDateInputValue } from '../utils/ageCalc';
+import { t4 } from '../utils/i18n';
 
 interface CapacitorLocalNotificationsPlugin {
   requestPermissions?: () => Promise<{ display?: string }>;
@@ -106,24 +107,36 @@ export async function syncNativeReminder(
 
     const typeLabel = EVENT_TYPE_LABELS[entry.eventType || 'birthday'][lang];
     const now = Date.now();
-    const offsets: Array<{ daysBefore: number; id: number; bodyBn: string; bodyEn: string }> = [
+    const offsets: Array<{ daysBefore: number; id: number; bodies: Record<Lang, string> }> = [
       {
         daysBefore: 7,
         id: ids[0],
-        bodyBn: `আগামী ৭ দিন পর ${entry.name}-এর ${typeLabel}!`,
-        bodyEn: `${entry.name}'s ${typeLabel} is in 7 days!`,
+        bodies: {
+          bn: `আগামী ৭ দিন পর ${entry.name}-এর ${typeLabel}!`,
+          en: `${entry.name}'s ${typeLabel} is in 7 days!`,
+          hi: `7 दिनों में ${entry.name} का ${typeLabel} है!`,
+          es: `¡El ${typeLabel} de ${entry.name} es en 7 días!`,
+        },
       },
       {
         daysBefore: 1,
         id: ids[1],
-        bodyBn: `আগামীকাল ${entry.name}-এর ${typeLabel}!`,
-        bodyEn: `Tomorrow is ${entry.name}'s ${typeLabel}!`,
+        bodies: {
+          bn: `আগামীকাল ${entry.name}-এর ${typeLabel}!`,
+          en: `Tomorrow is ${entry.name}'s ${typeLabel}!`,
+          hi: `कल ${entry.name} का ${typeLabel} है!`,
+          es: `¡Mañana es el ${typeLabel} de ${entry.name}!`,
+        },
       },
       {
         daysBefore: 0,
         id: ids[2],
-        bodyBn: `আজই ${entry.name}-এর ${typeLabel}! শুভেচ্ছা জানাতে ভুলবেন না।`,
-        bodyEn: `Today is ${entry.name}'s ${typeLabel}! Don't forget to send your wishes.`,
+        bodies: {
+          bn: `আজই ${entry.name}-এর ${typeLabel}! শুভেচ্ছা জানাতে ভুলবেন না।`,
+          en: `Today is ${entry.name}'s ${typeLabel}! Don't forget to send your wishes.`,
+          hi: `आज ${entry.name} का ${typeLabel} है! शुभकामनाएँ भेजना न भूलें।`,
+          es: `¡Hoy es el ${typeLabel} de ${entry.name}! No olvides enviar tus saludos.`,
+        },
       },
     ];
 
@@ -139,8 +152,14 @@ export async function syncNativeReminder(
         );
         return {
           id: item.id,
-          title: lang === 'bn' ? 'বয়স খাতা রিমাইন্ডার' : 'Boyosh Khata Reminder',
-          body: lang === 'bn' ? item.bodyBn : item.bodyEn,
+          title: t4(
+            lang,
+            'বয়স ক্যালকুলেটর রিমাইন্ডার',
+            'Age Calculator Reminder',
+            'आयु कैलकुलेटर रिमाइंडर',
+            'Recordatorio de Calculadora de Edad'
+          ),
+          body: item.bodies[lang],
           schedule: { at },
         };
       })
@@ -339,7 +358,7 @@ export function downloadGoalICS(
     `DTSTART;VALUE=DATE:${toICSDate(target)}`,
     `DTEND;VALUE=DATE:${toICSDate(end)}`,
     `SUMMARY:${summary}`,
-    `DESCRIPTION:${escapeICS(lang === 'bn' ? 'টার্গেট কাউন্টডাউন' : 'Target Countdown')}`,
+    `DESCRIPTION:${escapeICS(t4(lang, 'টার্গেট কাউন্টডাউন', 'Target Countdown', 'लक्ष्य काउंटडाउन', 'Cuenta regresiva objetivo'))}`,
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
     `DESCRIPTION:${summary}`,
