@@ -106,9 +106,9 @@ jobs:
         env:
           VITE_ADMOB_ENABLED: ${{ vars.VITE_ADMOB_ENABLED || 'true' }}
         run: |
-          PACKAGES="@capacitor/core@7 @capacitor/cli@7 @capacitor/android@7"
+          PACKAGES="@capacitor/core@8 @capacitor/cli@8 @capacitor/android@8"
           if [ "$VITE_ADMOB_ENABLED" = "true" ]; then
-            PACKAGES="$PACKAGES @capacitor-community/admob@7"
+            PACKAGES="$PACKAGES @capacitor-community/admob@8"
           fi
           npm install --legacy-peer-deps $PACKAGES
 

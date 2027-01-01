@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  ArrowLeft,
   Camera,
   Copy,
   Crown,
@@ -35,6 +36,7 @@ interface GreetingCardModalProps {
   lang: Lang;
   initialName?: string;
   initialDob?: string;
+  hasNativeBanner?: boolean;
   onClose: () => void;
   onNotify: (msg: string) => void;
 }
@@ -43,6 +45,7 @@ export function GreetingCardModal({
   lang,
   initialName = '',
   initialDob = '',
+  hasNativeBanner = false,
   onClose,
   onNotify,
 }: GreetingCardModalProps) {
@@ -264,35 +267,38 @@ export function GreetingCardModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <section
+      role="region"
       aria-label={t(lang, 'শুভেচ্ছা কার্ড মেকার', 'Greeting Card Maker')}
-      onClick={onClose}
-      className="fixed inset-0 z-[110] bg-slate-900/65 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-4"
+      className={`fixed inset-x-0 top-0 z-[48] bg-[#F4F7FA] dark:bg-[#0D1A28] flex flex-col animate-panel ${
+        hasNativeBanner ? 'bottom-[128px] md:bottom-0' : 'bottom-[60px] md:bottom-0'
+      }`}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden"
-      >
-        <div className="bg-navy-800 text-white px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
-            <h2 className="text-base sm:text-lg font-bold truncate">
-              {t(lang, 'ডিজাইনার শুভেচ্ছা কার্ড স্টুডিও', 'Designer Wish Card Studio')}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t(lang, 'বন্ধ করুন', 'Close')}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+      <header className="bg-navy-800 text-white px-3 sm:px-6 h-14 sm:h-16 flex items-center gap-2.5 shrink-0 shadow-sm">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t(lang, 'ফিরে যান', 'Back')}
+          className="w-10 h-10 inline-flex items-center justify-center rounded-full hover:bg-white/15 text-white cursor-pointer shrink-0 transition-colors"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
+        <h2 className="text-base sm:text-lg font-bold truncate flex-1">
+          {t(lang, 'ডিজাইনার শুভেচ্ছা কার্ড স্টুডিও', 'Designer Wish Card Studio')}
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t(lang, 'বন্ধ করুন', 'Close')}
+          className="hidden sm:inline-flex w-9 h-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </header>
 
-        <div className="overflow-y-auto p-4 sm:p-5 space-y-5 flex-1">
+      <div className="overflow-y-auto flex-1">
+        <div className="max-w-2xl mx-auto p-4 sm:p-5 space-y-5 bg-white sm:my-4 sm:rounded-2xl sm:border sm:border-slate-200/80 sm:shadow-sm">
           {/* Format Switcher: Classic Card vs 9:16 Story Poster + QR */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
             <button
@@ -625,9 +631,11 @@ export function GreetingCardModal({
             </label>
           </div>
         </div>
+      </div>
 
-        {/* Footer actions */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2 shrink-0">
+      {/* Footer actions cleanly positioned ABOVE bottom nav + live AdMob banner */}
+      <div className="px-4 sm:px-5 py-3 bg-white dark:bg-[#122336] border-t border-slate-200 dark:border-slate-700/70 shrink-0 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+        <div className="max-w-2xl mx-auto flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleCopyWish}
@@ -654,6 +662,6 @@ export function GreetingCardModal({
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

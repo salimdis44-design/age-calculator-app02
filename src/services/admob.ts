@@ -82,7 +82,6 @@ interface CapacitorAdMobPlugin {
   showRewardVideoAd?: () => Promise<{ type?: string; amount?: number } | undefined>;
   loadAppOpen?: (options: {
     adId: string;
-    isTesting?: boolean;
   }) => Promise<{ adUnitId?: string }>;
   isAppOpenLoaded?: (options?: {
     adId?: string;
@@ -90,7 +89,11 @@ interface CapacitorAdMobPlugin {
   showAppOpen?: (options?: {
     adId?: string;
   }) => Promise<void>;
-  // Guarded optional native ad hooks (plugin version dependent)
+  addListener?: (
+    eventName: string,
+    listenerFunc: (data: unknown) => void
+  ) => Promise<{ remove: () => Promise<void> | void }> | { remove: () => Promise<void> | void };
+  // Guarded optional native ad hooks (plugin version dependent — not present in v7/v8)
   showNativeAd?: (options: NativeAdRectOptions) => Promise<boolean | void>;
   hideNativeAd?: (options?: { placementId?: string }) => Promise<void>;
 }
@@ -115,7 +118,9 @@ const ADMOB_ENABLED = import.meta.env.VITE_ADMOB_ENABLED === 'true';
 const IS_TESTING = import.meta.env.VITE_ADMOB_TESTING !== 'false';
 
 const AD_IDS = {
-  appOpen: import.meta.env.VITE_ADMOB_APP_OPEN_ID || TEST_IDS.appOpen,
+  appOpen: IS_TESTING
+    ? TEST_IDS.appOpen
+    : import.meta.env.VITE_ADMOB_APP_OPEN_ID || TEST_IDS.appOpen,
   banner: import.meta.env.VITE_ADMOB_BANNER_ID || TEST_IDS.banner,
   interstitial:
     import.meta.env.VITE_ADMOB_INTERSTITIAL_ID || TEST_IDS.interstitial,
@@ -127,6 +132,8 @@ const AD_IDS = {
 const ACTIONS_BEFORE_INTERSTITIAL = 3;
 const INTERSTITIAL_COOLDOWN_MS = 60_000; // 60 seconds
 const APP_OPEN_COOLDOWN_MS = 5 * 60_000; // 5 minutes
+const APP_OPEN_EXPIRY_MS = 4 * 60 * 60_000; // 4 hours (Google AdMob expiry rule)
+const FULLSCREEN_GRACE_MS = 30_000; // avoid firing App Open right after closing Interstitial/Rewarded
 
 export interface AdLoadingState {
   bannerLoading: boolean;
@@ -139,7 +146,15 @@ let bannerPauseCount = 0;
 let actionCount = 0;
 let lastInterstitialAt = 0;
 let lastAppOpenAt = 0;
+let lastFullscreenAdClosedAt = 0;
+let fullscreenAdShowing = false;
 let loadedAppOpenId: string | undefined;
+let appOpenLoadedAt = 0;
+let interstitialReady = false;
+let interstitialPreparing: Promise<boolean> | null = null;
+let rewardedReady = false;
+let rewardedPreparing: Promise<boolean> | null = null;
+let appOpenPreparing: Promise<boolean> | null = null;
 let adLoadingState: AdLoadingState = {
   bannerLoading: false,
   interstitialLoading: false,
@@ -208,29 +223,74 @@ async function handleUMPConsent(admob: CapacitorAdMobPlugin): Promise<void> {
   }
 }
 
-async function preloadAppOpen(admob: CapacitorAdMobPlugin): Promise<void> {
-  if (typeof admob.loadAppOpen !== 'function') return;
-  try {
-    const res = await admob.loadAppOpen({
-      adId: AD_IDS.appOpen,
-      isTesting: IS_TESTING,
-    });
-    loadedAppOpenId = res?.adUnitId || AD_IDS.appOpen;
-  } catch {
-    loadedAppOpenId = undefined;
-  }
+function preloadAppOpen(admob: CapacitorAdMobPlugin): Promise<boolean> {
+  if (typeof admob.loadAppOpen !== 'function') return Promise.resolve(false);
+  if (appOpenPreparing) return appOpenPreparing;
+
+  appOpenPreparing = (async () => {
+    try {
+      const res = await admob.loadAppOpen!({
+        adId: AD_IDS.appOpen,
+      });
+      loadedAppOpenId = res?.adUnitId || AD_IDS.appOpen;
+      appOpenLoadedAt = Date.now();
+      return true;
+    } catch {
+      loadedAppOpenId = undefined;
+      appOpenLoadedAt = 0;
+      return false;
+    } finally {
+      appOpenPreparing = null;
+    }
+  })();
+
+  return appOpenPreparing;
 }
 
-async function preloadRewarded(admob: CapacitorAdMobPlugin): Promise<void> {
-  if (typeof admob.prepareRewardVideoAd !== 'function') return;
-  try {
-    await admob.prepareRewardVideoAd({
-      adId: AD_IDS.rewarded,
-      isTesting: IS_TESTING,
-    });
-  } catch {
-    // Ignore preload failure
-  }
+function preloadInterstitial(admob: CapacitorAdMobPlugin): Promise<boolean> {
+  if (typeof admob.prepareInterstitial !== 'function') return Promise.resolve(false);
+  if (interstitialPreparing) return interstitialPreparing;
+
+  interstitialPreparing = (async () => {
+    try {
+      await admob.prepareInterstitial({
+        adId: AD_IDS.interstitial,
+        isTesting: IS_TESTING,
+      });
+      interstitialReady = true;
+      return true;
+    } catch {
+      interstitialReady = false;
+      return false;
+    } finally {
+      interstitialPreparing = null;
+    }
+  })();
+
+  return interstitialPreparing;
+}
+
+function preloadRewarded(admob: CapacitorAdMobPlugin): Promise<boolean> {
+  if (typeof admob.prepareRewardVideoAd !== 'function') return Promise.resolve(false);
+  if (rewardedPreparing) return rewardedPreparing;
+
+  rewardedPreparing = (async () => {
+    try {
+      await admob.prepareRewardVideoAd!({
+        adId: AD_IDS.rewarded,
+        isTesting: IS_TESTING,
+      });
+      rewardedReady = true;
+      return true;
+    } catch {
+      rewardedReady = false;
+      return false;
+    } finally {
+      rewardedPreparing = null;
+    }
+  })();
+
+  return rewardedPreparing;
 }
 
 /**
@@ -284,10 +344,7 @@ export async function initAdMob(): Promise<boolean> {
     }
 
     await Promise.allSettled([
-      admob.prepareInterstitial({
-        adId: AD_IDS.interstitial,
-        isTesting: IS_TESTING,
-      }),
+      preloadInterstitial(admob),
       preloadAppOpen(admob),
       preloadRewarded(admob),
     ]);
@@ -301,12 +358,14 @@ export async function initAdMob(): Promise<boolean> {
 
 /**
  * Show an App Open ad when returning from background (5m cooldown & 4h expiry check).
+ * Requires @capacitor-community/admob v8+ (`loadAppOpen` / `isAppOpenLoaded` / `showAppOpen`).
  */
 export async function maybeShowAppOpenAd(): Promise<boolean> {
   const admob = getPlugin();
   if (
     !admob ||
     !initialized ||
+    fullscreenAdShowing ||
     typeof admob.showAppOpen !== 'function' ||
     typeof admob.isAppOpenLoaded !== 'function'
   ) {
@@ -314,61 +373,93 @@ export async function maybeShowAppOpenAd(): Promise<boolean> {
   }
 
   const now = Date.now();
-  if (now - lastAppOpenAt < APP_OPEN_COOLDOWN_MS) {
+  if (
+    now - lastAppOpenAt < APP_OPEN_COOLDOWN_MS ||
+    now - lastFullscreenAdClosedAt < FULLSCREEN_GRACE_MS
+  ) {
+    return false;
+  }
+
+  // Enforce 4-hour AdMob expiry rule
+  if (appOpenLoadedAt > 0 && now - appOpenLoadedAt >= APP_OPEN_EXPIRY_MS) {
+    appOpenLoadedAt = 0;
+    loadedAppOpenId = undefined;
+    void preloadAppOpen(admob);
     return false;
   }
 
   try {
-    const check = await admob.isAppOpenLoaded({ adId: loadedAppOpenId || AD_IDS.appOpen });
+    const targetId = loadedAppOpenId || AD_IDS.appOpen;
+    const check = await admob.isAppOpenLoaded({ adId: targetId });
     if (!check?.value) {
       void preloadAppOpen(admob);
       return false;
     }
-    lastAppOpenAt = now;
-    await admob.showAppOpen({ adId: loadedAppOpenId || AD_IDS.appOpen });
-    void preloadAppOpen(admob);
+    fullscreenAdShowing = true;
+    await admob.showAppOpen({ adId: targetId });
+    lastAppOpenAt = Date.now();
+    loadedAppOpenId = undefined;
+    appOpenLoadedAt = 0;
     return true;
   } catch {
-    void preloadAppOpen(admob);
+    loadedAppOpenId = undefined;
+    appOpenLoadedAt = 0;
     return false;
+  } finally {
+    fullscreenAdShowing = false;
+    lastFullscreenAdClosedAt = Date.now();
+    void preloadAppOpen(admob);
   }
 }
 
 /**
  * Call after meaningful user actions (tab switches, mode switches, saves, PNG export).
  * Triggers an interstitial once every 3 actions with a 60s safety cooldown.
+ * Only locks out for 60s after an interstitial actually displays successfully.
  */
 export async function recordActionAndMaybeShowInterstitial(): Promise<void> {
   const admob = getPlugin();
-  if (!admob || !initialized) return;
+  if (!admob || !initialized || fullscreenAdShowing) return;
 
   actionCount += 1;
   const now = Date.now();
   const cooledDown = now - lastInterstitialAt >= INTERSTITIAL_COOLDOWN_MS;
 
   if (actionCount < ACTIONS_BEFORE_INTERSTITIAL || !cooledDown) {
+    // Keep interstitial warmed up silently ahead of time
+    if (!interstitialReady && !interstitialPreparing) {
+      void preloadInterstitial(admob);
+    }
     return;
   }
 
+  if (!interstitialReady) {
+    const ready = await preloadInterstitial(admob);
+    if (!ready) return;
+  }
+
   try {
-    actionCount = 0;
-    lastInterstitialAt = now;
+    fullscreenAdShowing = true;
     updateAdLoading({ interstitialLoading: true });
     await admob.showInterstitial();
-    updateAdLoading({ interstitialLoading: false });
-    await admob.prepareInterstitial({
-      adId: AD_IDS.interstitial,
-      isTesting: IS_TESTING,
-    });
+    actionCount = 0;
+    lastInterstitialAt = Date.now();
+    interstitialReady = false;
   } catch {
+    // Do NOT trigger 60s cooldown on failure — retry preload right away
+    interstitialReady = false;
+  } finally {
+    fullscreenAdShowing = false;
+    lastFullscreenAdClosedAt = Date.now();
     updateAdLoading({ interstitialLoading: false });
-    // Never block user flow if ad fails
+    void preloadInterstitial(admob);
   }
 }
 
 /**
  * Show a real Rewarded Video Ad to unlock a premium feature for the current open/visit.
- * No 24-hour unlock is persisted — leaving and reopening the feature asks for an ad again.
+ * Reuses a preloaded rewarded ad immediately when ready (no redundant double-prepare),
+ * and only grants unlock when the reward is actually earned.
  */
 export async function showRewardedAdFor(
   _rewardType: RewardType
@@ -383,22 +474,58 @@ export async function showRewardedAdFor(
     return 'unavailable';
   }
 
+  if (fullscreenAdShowing) {
+    return 'failed';
+  }
+
+  let earnedViaEvent = false;
+  let listenerHandle: { remove: () => Promise<void> | void } | null = null;
+
   try {
     updateAdLoading({ interstitialLoading: true });
-    await admob.prepareRewardVideoAd({
-      adId: AD_IDS.rewarded,
-      isTesting: IS_TESTING,
-    });
-    const reward = await admob.showRewardVideoAd();
-    updateAdLoading({ interstitialLoading: false });
-    void preloadRewarded(admob);
-    if (!reward) {
-      return 'failed';
+
+    if (!rewardedReady) {
+      const ready = await preloadRewarded(admob);
+      if (!ready) {
+        return 'failed';
+      }
     }
-    return 'rewarded';
+
+    if (typeof admob.addListener === 'function') {
+      try {
+        const res = await admob.addListener('onRewardedVideoAdReward', () => {
+          earnedViaEvent = true;
+        });
+        listenerHandle = res ?? null;
+      } catch {
+        // Proceed relying on showRewardVideoAd return value
+      }
+    }
+
+    fullscreenAdShowing = true;
+    const reward = await admob.showRewardVideoAd();
+    rewardedReady = false;
+
+    const rewardValid =
+      earnedViaEvent ||
+      (reward != null && (reward.amount === undefined || reward.amount > 0));
+
+    return rewardValid ? 'rewarded' : 'failed';
   } catch {
-    updateAdLoading({ interstitialLoading: false });
+    rewardedReady = false;
     return 'failed';
+  } finally {
+    fullscreenAdShowing = false;
+    lastFullscreenAdClosedAt = Date.now();
+    updateAdLoading({ interstitialLoading: false });
+    if (listenerHandle?.remove) {
+      try {
+        await listenerHandle.remove();
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+    void preloadRewarded(admob);
   }
 }
 

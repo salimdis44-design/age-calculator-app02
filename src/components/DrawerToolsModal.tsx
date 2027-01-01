@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
   Baby,
   Bell,
   Briefcase,
@@ -100,6 +101,7 @@ interface DrawerToolsModalProps {
   onQuickAddBirthday: (entry: Omit<SavedBirthday, 'id' | 'createdAt'>) => void;
   onExportFullBackup: () => void;
   onTriggerImportBackup: () => void;
+  hasNativeBanner?: boolean;
   onNotify: (msg: string) => void;
   onClose: () => void;
 }
@@ -154,6 +156,7 @@ export function DrawerToolsModal({
   onQuickAddBirthday,
   onExportFullBackup,
   onTriggerImportBackup,
+  hasNativeBanner = false,
   onNotify,
   onClose,
 }: DrawerToolsModalProps) {
@@ -264,37 +267,40 @@ export function DrawerToolsModal({
   const HeaderIcon = meta.Icon;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <section
+      role="region"
       aria-label={lang === 'bn' ? meta.titleBn : meta.titleEn}
-      className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
-      onClick={onClose}
+      className={`fixed inset-x-0 top-0 z-[45] bg-[#F4F7FA] dark:bg-[#0D1A28] flex flex-col animate-panel ${
+        hasNativeBanner ? 'bottom-[128px] md:bottom-0' : 'bottom-[60px] md:bottom-0'
+      }`}
     >
-      <div
-        className="bg-white rounded-2xl w-full max-w-xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-panel"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="bg-navy-800 text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <HeaderIcon className="w-5 h-5 text-sky-200 shrink-0" />
-            <h2 className="text-base sm:text-lg font-bold truncate">
-              {lang === 'bn' ? meta.titleBn : meta.titleEn}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t(lang, 'বন্ধ করুন', 'Close')}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+      {/* Native full-width top app bar with Back button */}
+      <header className="bg-navy-800 text-white px-3 sm:px-6 h-14 sm:h-16 flex items-center gap-2.5 shrink-0 shadow-sm">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t(lang, 'ফিরে যান', 'Back')}
+          className="w-10 h-10 inline-flex items-center justify-center rounded-full hover:bg-white/15 text-white cursor-pointer shrink-0 transition-colors"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <HeaderIcon className="w-5 h-5 text-sky-200 shrink-0" />
+        <h2 className="text-base sm:text-lg font-bold truncate flex-1">
+          {lang === 'bn' ? meta.titleBn : meta.titleEn}
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t(lang, 'বন্ধ করুন', 'Close')}
+          className="hidden sm:inline-flex w-9 h-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </header>
 
-        {/* Scrollable Body */}
-        <div className="p-5 overflow-y-auto flex-1">
+      {/* Full-height scrollable body */}
+      <div className="overflow-y-auto flex-1">
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-5 pb-10">
           {tool === 'converter' && (
             <PremiumGate
               lang={lang}
@@ -488,7 +494,7 @@ export function DrawerToolsModal({
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 

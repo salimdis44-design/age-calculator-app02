@@ -40,7 +40,7 @@
 3. GitHub **`Actions`** ট্যাব → **`Build Android APK`** → **`Run workflow`** চাপুন।
 4. বিল্ড শেষে **Artifacts → `BoyoshKhata-Android-APK`** থেকে ZIP নামিয়ে আনজিপ করে `.apk` ইনস্টল ও টেস্ট করুন।
 
-> **নোট:** **Native Ad** ফিড-এ কেমন দেখাচ্ছে তা অবশ্যই আসল Android ডিভাইসে যাচাই করে নিন। যদি ব্যবহৃত `@capacitor-community/admob` সংস্করণে `showNativeAd` না থাকে, তবে অ্যাপ ক্র্যাশ বা ফাঁকা বক্স তৈরি না করে নিরাপদে সেটি লুকিয়ে রাখবে।
+> **নোট:** **App Open** বিজ্ঞাপন `@capacitor-community/admob@8`-এ সাপোর্টেড। তবে স্ট্যান্ডার্ড `@capacitor-community/admob@7`/`@8` প্লাগইনে বিল্ট-ইন `showNativeAd()` মেথড নেই, তাই **Native Ad** প্লেসমেন্টগুলো ক্র্যাশ বা ফাঁকা বক্স তৈরি না করে নিরাপদে লুকানো থাকে (নেটিভ ফিড অ্যাড চালু করতে আলাদা কাস্টম Android নেটিভ প্লাগইন বা Next-Gen SDK লাগবে)।
 
 ---
 
@@ -50,7 +50,7 @@
 git clone <YOUR_GITHUB_REPO_URL>
 cd <REPO_FOLDER>
 npm install
-npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-community/admob@7
+npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor-community/admob@8
 npx cap add android
 ```
 

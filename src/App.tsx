@@ -283,9 +283,9 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [showSplash]);
 
-  // Hide floating native AdMob banner while any drawer/modal overlay is open so it never blocks buttons
-  const anyOverlayOpen =
-    drawerOpen || Boolean(activeTool) || showPrivacy || greetingCardState.open;
+  // Hide floating native AdMob banner only while the slide-in drawer or short privacy dialog covers the screen.
+  // Full-screen drawer tools and the Wish Card Studio sit cleanly ABOVE the live banner so ads stay active!
+  const anyOverlayOpen = drawerOpen || showPrivacy;
   useEffect(() => {
     if (!anyOverlayOpen) return;
     return pauseNativeBanner();
@@ -330,8 +330,14 @@ export default function App() {
     showToast(t(lang, 'হিসাবের ইতিহাস মুছে ফেলা হয়েছে', 'History cleared'));
   }, [lang, showToast]);
 
+  const handleOpenTool = useCallback((tool: DrawerToolId) => {
+    setActiveTool(tool);
+    void recordActionAndMaybeShowInterstitial();
+  }, []);
+
   const handleOpenGreetingCard = useCallback((name?: string, cardDob?: string) => {
     setGreetingCardState({ open: true, name, dob: cardDob });
+    void recordActionAndMaybeShowInterstitial();
   }, []);
 
   const handleExportBackup = useCallback(() => {
@@ -587,7 +593,10 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    if (item.id !== activeTab) {
+                    const hadSubpage = Boolean(activeTool) || greetingCardState.open;
+                    setActiveTool(null);
+                    setGreetingCardState({ open: false });
+                    if (item.id !== activeTab || hadSubpage) {
                       setActiveTab(item.id);
                       void recordActionAndMaybeShowInterstitial();
                     }
@@ -691,7 +700,7 @@ export default function App() {
             lastBackupAt={lastBackupAt}
             onBackupDone={() => setLastBackupAt(Date.now())}
             onExportFullBackup={handleExportBackup}
-            onOpenTool={setActiveTool}
+            onOpenTool={handleOpenTool}
             onOpenGreetingCard={handleOpenGreetingCard}
             onAdd={handleAddBirthday}
             onUpdate={handleUpdateBirthday}
@@ -750,7 +759,10 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  if (item.id !== activeTab) {
+                  const hadSubpage = Boolean(activeTool) || greetingCardState.open;
+                  setActiveTool(null);
+                  setGreetingCardState({ open: false });
+                  if (item.id !== activeTab || hadSubpage) {
                     setActiveTab(item.id);
                     void recordActionAndMaybeShowInterstitial();
                   }
@@ -778,7 +790,9 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg whitespace-nowrap animate-panel"
+          className={`fixed left-1/2 -translate-x-1/2 z-[65] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg whitespace-nowrap animate-panel ${
+            hasNativeBanner ? 'bottom-36 md:bottom-6' : 'bottom-20 md:bottom-6'
+          }`}
         >
           {toast}
         </div>
@@ -799,6 +813,7 @@ export default function App() {
           lang={lang}
           initialName={greetingCardState.name}
           initialDob={greetingCardState.dob}
+          hasNativeBanner={hasNativeBanner}
           onClose={() => setGreetingCardState({ open: false })}
           onNotify={showToast}
         />
@@ -826,7 +841,7 @@ export default function App() {
         onLoadProfileInCalculator={handleLoadProfileInCalculator}
         savedCount={birthdays.length}
         historyCount={history.length}
-        onOpenTool={setActiveTool}
+        onOpenTool={handleOpenTool}
         onJumpToCalcMode={handleJumpToCalcMode}
         onOpenGreetingCard={() => handleOpenGreetingCard(personName.trim() || undefined, dob)}
         onExportBackup={handleExportBackup}
@@ -874,6 +889,7 @@ export default function App() {
           onQuickAddBirthday={handleAddBirthday}
           onExportFullBackup={handleExportBackup}
           onTriggerImportBackup={() => globalImportRef.current?.click()}
+          hasNativeBanner={hasNativeBanner}
           onNotify={showToast}
           onClose={() => setActiveTool(null)}
         />
