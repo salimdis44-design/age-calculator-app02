@@ -38,6 +38,7 @@ import {
   markAppBackgrounded,
   maybeShowAppOpenAd,
   onBannerVisibilityChange,
+  onSplashComplete,
   pauseNativeBanner,
   recordActionAndMaybeShowInterstitial,
 } from './services/admob';
@@ -288,16 +289,16 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  // Initialize native AdMob only after leaving splash screen (no-op on web/PWA)
+  // Initialize AdMob SDK + preload App Open/Interstitial/Rewarded immediately on mount
+  // (banner stays deferred until SplashScreen finishes so it never covers the welcome view)
   useEffect(() => {
     const unsubscribe = onBannerVisibilityChange(setHasNativeBanner);
     return unsubscribe;
   }, []);
 
   useEffect(() => {
-    if (showSplash) return;
     let active = true;
-    initAdMob().then((visible) => {
+    void initAdMob().then((visible) => {
       if (active && visible) {
         setHasNativeBanner(true);
       }
@@ -305,6 +306,11 @@ export default function App() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    if (showSplash) return;
+    onSplashComplete();
   }, [showSplash]);
 
   // Latest navigation state ref for hardware/gesture Back button handling
