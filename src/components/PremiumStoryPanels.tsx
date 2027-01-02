@@ -34,6 +34,7 @@ import {
   t4,
   toLocalDigits,
 } from '../utils/i18n';
+import { exportCanvasPng } from '../utils/shareCard';
 import { DateSelectorBar } from './DateSelectorBar';
 
 /* -------------------------------------------------------------------------- */
@@ -389,7 +390,7 @@ export function LifeReportPanel({
     };
   }, [dobStr, todayStr, today, lang]);
 
-  const handleDownloadPng = () => {
+  const handleDownloadPng = async () => {
     if (!report) return;
     const w = 1080;
     const h = 1440;
@@ -482,11 +483,18 @@ export function LifeReportPanel({
       h - 48
     );
 
-    const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png');
-    a.download = `life-report-${dobStr}.png`;
-    a.click();
-    onNotify(t(lang, 'লাইফ রিপোর্ট PNG ডাউনলোড হয়েছে', 'Life report PNG downloaded'));
+    const outcome = await exportCanvasPng(
+      canvas,
+      `life-report-${dobStr}.png`,
+      t4(lang, 'লাইফ রিপোর্ট', 'Life Report', 'जीवन रिपोर्ट', 'Informe de vida')
+    );
+    if (outcome === 'shared') {
+      onNotify(t(lang, 'কার্ড শেয়ার করা হয়েছে', 'Age card shared'));
+    } else if (outcome === 'downloaded') {
+      onNotify(t(lang, 'লাইফ রিপোর্ট PNG ডাউনলোড হয়েছে', 'Life report PNG downloaded'));
+    } else {
+      onNotify(t(lang, 'কার্ড তৈরি হয়নি, আবার চেষ্টা করুন', 'Could not save card, please retry'));
+    }
   };
 
   return (

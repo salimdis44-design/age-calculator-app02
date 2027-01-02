@@ -6,6 +6,7 @@ import {
   parseLocalDate,
   toDateInputValue,
 } from './ageCalc';
+import { toLocalDigits } from './i18n';
 
 /* -------------------------------------------------------------------------- */
 /* 1. Life Milestones Timeline                                                */
@@ -734,17 +735,31 @@ export function formatShortGap(ymd: YMD, lang: Lang): string {
   const parts: string[] = [];
   if (ymd.years > 0) {
     parts.push(
-      lang === 'bn' ? `${ymd.years} বছর` : lang === 'hi' ? `${ymd.years} वर्ष` : lang === 'es' ? `${ymd.years}a` : `${ymd.years}y`
+      lang === 'bn'
+        ? `${toLocalDigits(ymd.years, 'bn')} বছর`
+        : lang === 'hi'
+        ? `${ymd.years} वर्ष`
+        : lang === 'es'
+        ? `${ymd.years}a`
+        : `${ymd.years}y`
     );
   }
   if (ymd.months > 0) {
     parts.push(
-      lang === 'bn' ? `${ymd.months} মাস` : lang === 'hi' ? `${ymd.months} माह` : `${ymd.months}m`
+      lang === 'bn'
+        ? `${toLocalDigits(ymd.months, 'bn')} মাস`
+        : lang === 'hi'
+        ? `${ymd.months} माह`
+        : `${ymd.months}m`
     );
   }
   if (ymd.days > 0 || parts.length === 0) {
     parts.push(
-      lang === 'bn' ? `${ymd.days} দিন` : lang === 'hi' ? `${ymd.days} दिन` : `${ymd.days}d`
+      lang === 'bn'
+        ? `${toLocalDigits(ymd.days, 'bn')} দিন`
+        : lang === 'hi'
+        ? `${ymd.days} दिन`
+        : `${ymd.days}d`
     );
   }
   return parts.join(' ');

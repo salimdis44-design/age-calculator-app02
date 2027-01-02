@@ -224,7 +224,7 @@ export interface RenderWishCardOptions {
   qrCanvas: HTMLCanvasElement | null;
 }
 
-const FONT_STACK = '"Hind Siliguri", "Outfit", system-ui, -apple-system, sans-serif';
+const FONT_STACK = '"Noto Sans Bengali", "Noto Sans Devanagari", "Outfit", "Hind Siliguri", system-ui, -apple-system, sans-serif';
 
 function wrapLines(
   ctx: CanvasRenderingContext2D,
@@ -1153,6 +1153,17 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
         ctx.font = `500 17px ${FONT_STACK}`;
         ctx.fillText(t4(lang, 'বয়স ক্যালকুলেটর', 'Age Calculator', 'आयु कैलकुलेटर', 'Calculadora de Edad'), lx, 558);
       }
+      if (qrCanvas) {
+        const qBox = 104;
+        const qPad = 7;
+        const qx = avatarX - qBox / 2;
+        const qy = height - qBox - 46;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.roundRect(qx, qy, qBox, qBox, 12);
+        ctx.fill();
+        ctx.drawImage(qrCanvas, qx + qPad, qy + qPad, qBox - qPad * 2, qBox - qPad * 2);
+      }
       return;
     }
 
@@ -1243,6 +1254,18 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
       ctx.font = `500 16px ${FONT_STACK}`;
       ctx.fillText(t4(lang, '— বয়স ক্যালকুলেটর', '— Age Calculator', '— आयु कैलकुलेटर', '— Calculadora de Edad'), width / 2, 540);
     }
+
+    if (qrCanvas) {
+      const qBox = 100;
+      const qPad = 7;
+      const qx = width - qBox - 86;
+      const qy = height - qBox - 74;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.roundRect(qx, qy, qBox, qBox, 12);
+      ctx.fill();
+      ctx.drawImage(qrCanvas, qx + qPad, qy + qPad, qBox - qPad * 2, qBox - qPad * 2);
+    }
     return;
   }
 
@@ -1328,16 +1351,16 @@ export function renderWishCard(opts: RenderWishCardOptions): void {
   if (qrCanvas) {
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.roundRect(width / 2 - 126, 1412, 252, 252, 24);
+    ctx.roundRect(width / 2 - 134, 1404, 268, 268, 24);
     ctx.fill();
-    ctx.drawImage(qrCanvas, width / 2 - 114, 1424, 228, 228);
+    ctx.drawImage(qrCanvas, width / 2 - 122, 1416, 244, 244);
 
     ctx.fillStyle = palette.muted;
     ctx.font = `500 25px ${FONT_STACK}`;
     ctx.fillText(
-      t4(lang, 'স্ক্যান করে বয়স ও মাইলস্টোন দেখুন', 'Scan to view age & milestones', 'आयु और माइलस्टोन देखने के लिए स्कैन करें', 'Escanea para ver edad e hitos'),
+      t4(lang, 'স্ক্যান করে বয়স ও শুভেচ্ছা দেখুন', 'Scan to view age & wish', 'आयु और शुभकामना देखने के लिए स्कैन करें', 'Escanea para ver edad y deseo'),
       width / 2,
-      1718
+      1720
     );
   }
 

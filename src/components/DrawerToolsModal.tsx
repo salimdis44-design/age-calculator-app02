@@ -1032,6 +1032,8 @@ function WorldTimePanel({ lang }: { lang: Lang }) {
       </p>
       <ul className="space-y-2.5">
         {cityList.map((city) => {
+          const intlLocale =
+            lang === 'bn' ? 'bn-BD' : lang === 'hi' ? 'hi-IN' : lang === 'es' ? 'es-ES' : 'en-US';
           const timeStr = now.toLocaleTimeString('en-US', {
             timeZone: city.timeZone,
             hour: '2-digit',
@@ -1039,7 +1041,7 @@ function WorldTimePanel({ lang }: { lang: Lang }) {
             second: '2-digit',
             hour12: true,
           });
-          const dateStr = now.toLocaleDateString('en-US', {
+          const dateStr = now.toLocaleDateString(intlLocale, {
             timeZone: city.timeZone,
             weekday: 'short',
             day: 'numeric',
@@ -1073,7 +1075,7 @@ function WorldTimePanel({ lang }: { lang: Lang }) {
                   <span className="truncate">{lang === 'bn' ? city.nameBn : city.nameEn}</span>
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5 pl-5.5">
-                  {dateStr} · {formatDiff(city.timeZone)}
+                  {toLocalDigits(dateStr, lang)} · {formatDiff(city.timeZone)}
                 </div>
               </div>
               <div className="text-sm sm:text-base font-bold text-navy-900 tabular-nums whitespace-nowrap">

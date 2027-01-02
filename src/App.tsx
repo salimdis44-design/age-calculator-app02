@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Cake, Calculator, ClipboardList, Menu, Moon, Sun } from 'lucide-react';
+import { BookOpen, Cake, Calculator, ClipboardList, Menu, Moon, Sparkles, Sun, X } from 'lucide-react';
 import { AgeCalculatorView } from './components/AgeCalculatorView';
 import { DrawerToolsModal } from './components/DrawerToolsModal';
 import { FamousBirthdaysView } from './components/FamousBirthdaysView';
@@ -32,7 +32,7 @@ import {
   VisaTrip,
 } from './types';
 import { getTodayDate, parseLocalDate, toDateInputValue } from './utils/ageCalc';
-import { LANG_OPTIONS, t, toLocalDigits } from './utils/i18n';
+import { LANG_OPTIONS, t, t4, toLocalDigits } from './utils/i18n';
 import {
   initAdMob,
   markAppBackgrounded,
@@ -154,10 +154,53 @@ export default function App() {
   const globalImportRef = useRef<HTMLInputElement>(null);
 
   const [toast, setToast] = useState<string | null>(null);
+  const [sharedWish, setSharedWish] = useState<{
+    name?: string;
+    msg?: string;
+    from?: string;
+  } | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [hasNativeBanner, setHasNativeBanner] = useState(false);
+
+  // Deep-link handler for QR codes & shared Wish Cards (?name=&dob=&lang=&msg=&from=)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qDob = params.get('dob')?.trim() || '';
+      const qName = params.get('name')?.trim().slice(0, 40) || '';
+      const qLang = params.get('lang')?.trim().toLowerCase() || '';
+      const qMsg = params.get('msg')?.trim().slice(0, 220) || '';
+      const qFrom = params.get('from')?.trim().slice(0, 36) || '';
+      const validDob = parseLocalDate(qDob);
+
+      if (!validDob && !qMsg && !qName) return;
+
+      if (qLang === 'bn' || qLang === 'en' || qLang === 'hi' || qLang === 'es') {
+        setLang(qLang);
+      }
+      if (validDob) {
+        setDob(qDob);
+        setFamousDate({ month: validDob.getMonth() + 1, day: validDob.getDate() });
+      }
+      if (qName) {
+        setPersonName(qName);
+      }
+      if (qName || qMsg) {
+        setSharedWish({ name: qName || undefined, msg: qMsg || undefined, from: qFrom || undefined });
+      }
+      setActiveTab('calculator');
+      setCalcMode('age');
+      setShowSplash(false);
+
+      // Clean query string so refreshing doesn't replay the shared banner forever
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    } catch {
+      // Ignore malformed query strings
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -916,6 +959,53 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pb-20 md:pb-12">
+        {sharedWish && (
+          <div
+            role="status"
+            className="mt-4 rounded-2xl border border-amber-300/70 dark:border-amber-600/40 bg-amber-50/90 dark:bg-amber-950/40 px-4 py-3.5 flex items-start gap-3 shadow-sm animate-panel"
+          >
+            <div className="w-9 h-9 rounded-xl bg-amber-400/25 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                {sharedWish.name
+                  ? t4(
+                      lang,
+                      `${sharedWish.name}-এর জন্য বিশেষ শুভেচ্ছা কার্ড`,
+                      `Special wish card for ${sharedWish.name}`,
+                      `${sharedWish.name} के लिए विशेष शुभकामना कार्ड`,
+                      `Tarjeta especial para ${sharedWish.name}`
+                    )
+                  : t4(
+                      lang,
+                      'শেয়ার করা শুভেচ্ছা কার্ড',
+                      'Shared wish card',
+                      'साझा किया गया शुभकामना कार्ड',
+                      'Tarjeta compartida'
+                    )}
+              </div>
+              {sharedWish.msg && (
+                <p className="mt-1 text-sm text-slate-800 dark:text-slate-100 leading-relaxed break-words">
+                  “{sharedWish.msg}”
+                </p>
+              )}
+              {sharedWish.from && (
+                <p className="mt-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+                  — {sharedWish.from}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSharedWish(null)}
+              aria-label={t(lang, 'বন্ধ করুন', 'Close')}
+              className="w-8 h-8 rounded-full inline-flex items-center justify-center text-amber-800 dark:text-amber-200 hover:bg-amber-200/60 dark:hover:bg-amber-900/50 shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
         {activeTab === 'calculator' && (
           <AgeCalculatorView
             lang={lang}

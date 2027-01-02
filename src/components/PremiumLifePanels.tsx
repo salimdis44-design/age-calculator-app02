@@ -21,6 +21,7 @@ import {
   t4,
   toLocalDigits,
 } from '../utils/i18n';
+import { exportCanvasPng } from '../utils/shareCard';
 import { DateSelectorBar } from './DateSelectorBar';
 
 /* -------------------------------------------------------------------------- */
@@ -111,9 +112,9 @@ export function LifeCalendarPanel({
       // Decade label on left
       if (r % 10 === 0) {
         ctx.fillStyle = '#64748B';
-        ctx.font = '600 8px Inter, system-ui, sans-serif';
+        ctx.font = '600 8px "Noto Sans Bengali", Outfit, system-ui, sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText(String(r), padX - 6, padTop + r * (cell + gap) + cell - 1);
+        ctx.fillText(toLocalDigits(r, lang), padX - 6, padTop + r * (cell + gap) + cell - 1);
       }
 
       for (let c = 0; c < cols; c++) {
@@ -155,15 +156,21 @@ export function LifeCalendarPanel({
     ctx.fillText(t4(lang, 'বাকি সপ্তাহ', 'Remaining', 'शेष सप्ताह', 'Restantes'), padX + 197, fy);
   }, [stats, lifespan, lang]);
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const url = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `life-calendar-${lifespan}y.png`;
-    a.click();
-    onNotify(t(lang, 'লাইফ ক্যালেন্ডার ছবি ডাউনলোড হয়েছে', 'Life calendar PNG downloaded'));
+    const outcome = await exportCanvasPng(
+      canvas,
+      `life-calendar-${lifespan}y.png`,
+      t4(lang, 'লাইফ ক্যালেন্ডার', 'Life Calendar', 'जीवन कैलेंडर', 'Calendario de vida')
+    );
+    if (outcome === 'shared') {
+      onNotify(t(lang, 'কার্ড শেয়ার করা হয়েছে', 'Age card shared'));
+    } else if (outcome === 'downloaded') {
+      onNotify(t(lang, 'লাইফ ক্যালেন্ডার ছবি ডাউনলোড হয়েছে', 'Life calendar PNG downloaded'));
+    } else {
+      onNotify(t(lang, 'কার্ড তৈরি হয়নি, আবার চেষ্টা করুন', 'Could not save card, please retry'));
+    }
   };
 
   return (

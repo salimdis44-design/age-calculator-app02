@@ -17,8 +17,8 @@ import {
 import { Lang } from '../types';
 import { WISH_CATEGORIES, WishCategory, getWishesForCategory } from '../data/wishes';
 import { calculateAge, getTodayDate, toDateInputValue } from '../utils/ageCalc';
-import { t, t4 } from '../utils/i18n';
-import { copyToClipboard } from '../utils/shareCard';
+import { formatDisplayDate, formatYMD, t, t4, toLocalDigits } from '../utils/i18n';
+import { copyToClipboard, getPublicAppUrl } from '../utils/shareCard';
 import {
   CARD_OCCASIONS,
   CARD_THEMES,
@@ -57,8 +57,12 @@ export function GreetingCardModal({
   const [senderName, setSenderName] = useState('');
   const wishes = useMemo(() => getWishesForCategory(category, lang), [category, lang]);
   const [message, setMessage] = useState(() => getWishesForCategory('friend', lang)[0] || '');
+  const [messageEdited, setMessageEdited] = useState(false);
   const [showMeta, setShowMeta] = useState(true);
   const [showQr, setShowQr] = useState(true);
+  const [showClassicQr, setShowClassicQr] = useState(false);
+  const [qrMode, setQrMode] = useState<'link' | 'text'>('link');
+  const [qrReady, setQrReady] = useState(true);
   const [premiumUnlocked, setPremiumUnlocked] = useState(false);
   const [loadingReward, setLoadingReward] = useState(false);
   const [hideBrandFooter, setHideBrandFooter] = useState(false);
@@ -75,8 +79,16 @@ export function GreetingCardModal({
     [initialDob, todayStr]
   );
 
+  // Sync default wish when language switches (unless user wrote a custom message)
+  useEffect(() => {
+    if (!messageEdited && wishes[0]) {
+      setMessage(wishes[0]);
+    }
+  }, [lang, messageEdited, wishes]);
+
   const handleSelectCategory = (nextCat: WishCategory) => {
     setCategory(nextCat);
+    setMessageEdited(false);
     const list = getWishesForCategory(nextCat, lang);
     if (list[0]) setMessage(list[0]);
   };
@@ -104,6 +116,35 @@ export function GreetingCardModal({
     setPhotoImg(null);
   };
 
+  const qrEnabledForCurrent = cardFormat === 'story' ? showQr : showClassicQr;
+
+  const qrPayload = useMemo(() => {
+    const cleanName =
+      recipientName.trim() || t4(lang, 'প্রিয়জন', 'Dear Friend', 'प्रिय मित्र', 'Querido amigo');
+    const cleanSender = senderName.trim();
+    const cleanMsg = message.trim();
+
+    if (qrMode === 'text') {
+      const lines = [cleanName];
+      if (ageInfo?.isValid) {
+        lines.push(
+          `${formatYMD(ageInfo.ymd.years, ageInfo.ymd.months, ageInfo.ymd.days, lang)} (${formatDisplayDate(ageInfo.dob, lang)})`
+        );
+      }
+      if (cleanMsg) lines.push('', cleanMsg);
+      if (cleanSender) lines.push(`— ${cleanSender}`);
+      return lines.join('\n').slice(0, 420);
+    }
+
+    const params = new URLSearchParams();
+    params.set('name', cleanName.slice(0, 40));
+    if (initialDob) params.set('dob', initialDob);
+    params.set('lang', lang);
+    if (cleanSender) params.set('from', cleanSender.slice(0, 36));
+    if (cleanMsg) params.set('msg', cleanMsg.slice(0, 140));
+    return `${getPublicAppUrl()}/?${params.toString()}`;
+  }, [ageInfo, initialDob, lang, message, qrMode, recipientName, senderName]);
+
   useEffect(() => {
     let cancelled = false;
     const draw = async () => {
@@ -111,25 +152,25 @@ export function GreetingCardModal({
       if (!canvas) return;
 
       let qrCanvas: HTMLCanvasElement | null = null;
-      if (cardFormat === 'story' && showQr) {
-        const cleanName = recipientName.trim() || t4(lang, 'প্রিয়জন', 'Dear Friend', 'प्रिय मित्र', 'Querido amigo');
-        const origin =
-          typeof window !== 'undefined' ? window.location.origin : 'https://age-calculator.app';
-        const qrPayload = `${origin}/?name=${encodeURIComponent(cleanName)}${
-          initialDob ? `&dob=${encodeURIComponent(initialDob)}` : ''
-        }`;
+      if (qrEnabledForCurrent) {
+        setQrReady(false);
         try {
           const qc = document.createElement('canvas');
           await QRCode.toCanvas(qc, qrPayload, {
-            width: 240,
+            width: cardFormat === 'story' ? 300 : 200,
             margin: 2,
-            color: { dark: '#0a3154', light: '#ffffff' },
+            errorCorrectionLevel: 'M',
+            color: { dark: '#0A1E3A', light: '#FFFFFF' },
           });
           if (cancelled) return;
           qrCanvas = qc;
         } catch {
           qrCanvas = null;
+        } finally {
+          if (!cancelled) setQrReady(true);
         }
+      } else {
+        setQrReady(true);
       }
 
       if (cancelled) return;
@@ -163,9 +204,9 @@ export function GreetingCardModal({
     senderName,
     message,
     showMeta,
-    showQr,
+    qrEnabledForCurrent,
+    qrPayload,
     ageInfo,
-    initialDob,
     hideBrandFooter,
     photoImg,
   ]);
@@ -209,6 +250,10 @@ export function GreetingCardModal({
     const selectedTheme = CARD_THEMES.find((th) => th.id === themeId);
     if ((cardFormat === 'story' || selectedTheme?.premium) && !premiumUnlocked) {
       await handleUnlockPremium();
+      return;
+    }
+    if (!qrReady) {
+      onNotify(t4(lang, 'QR কোড তৈরি হচ্ছে, একটু অপেক্ষা করুন...', 'Generating QR code, please wait...', 'QR कोड बन रहा है, कृपया प्रतीक्षा करें...', 'Generando código QR, espera...'));
       return;
     }
     const canvas = canvasRef.current;
@@ -559,7 +604,10 @@ export function GreetingCardModal({
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setMessage(w)}
+                  onClick={() => {
+                    setMessage(w);
+                    setMessageEdited(false);
+                  }}
                   className={`w-full text-left p-3 rounded-xl border text-xs sm:text-sm transition-colors cursor-pointer ${
                     message === w
                       ? 'border-navy-800 bg-sky-50/70 text-slate-900'
@@ -585,50 +633,120 @@ export function GreetingCardModal({
               rows={3}
               maxLength={220}
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                setMessage(e.target.value);
+                setMessageEdited(true);
+              }}
               className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-800"
             />
           </div>
 
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {ageInfo?.isValid && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {ageInfo?.isValid && (
+                <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={showMeta}
+                    onChange={(e) => setShowMeta(e.target.checked)}
+                    className="w-4 h-4 accent-navy-800 rounded"
+                  />
+                  {t(lang, 'কার্ডে বয়স ও জন্ম তারিখ দেখান', 'Show age & birth date on card')}
+                </label>
+              )}
               <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  checked={showMeta}
-                  onChange={(e) => setShowMeta(e.target.checked)}
+                  checked={qrEnabledForCurrent}
+                  onChange={(e) => {
+                    if (cardFormat === 'story') setShowQr(e.target.checked);
+                    else setShowClassicQr(e.target.checked);
+                  }}
                   className="w-4 h-4 accent-navy-800 rounded"
                 />
-                {t(lang, 'কার্ডে বয়স ও জন্ম তারিখ দেখান', 'Show age & birth date on card')}
+                {t4(
+                  lang,
+                  'কার্ডে QR কোড যুক্ত করুন',
+                  'Include QR code on card',
+                  'कार्ड पर QR कोड जोड़ें',
+                  'Incluir código QR en la tarjeta'
+                )}
               </label>
-            )}
-            {cardFormat === 'story' && (
               <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  checked={showQr}
-                  onChange={(e) => setShowQr(e.target.checked)}
+                  checked={hideBrandFooter}
+                  onChange={(e) => {
+                    if (e.target.checked && !premiumUnlocked) {
+                      void handleUnlockPremium();
+                      return;
+                    }
+                    setHideBrandFooter(e.target.checked);
+                  }}
                   className="w-4 h-4 accent-navy-800 rounded"
                 />
-                {t(lang, 'পোস্টারে QR কোড যুক্ত করুন', 'Include QR code on poster')}
+                {t(lang, 'ওয়াটারমার্ক ছাড়া (Clean PNG)', 'Hide watermark (Clean PNG)')}
+                {!premiumUnlocked && <Lock className="w-3 h-3 text-amber-600" />}
               </label>
+            </div>
+
+            {qrEnabledForCurrent && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                  <QrCode className="w-4 h-4 text-navy-800 shrink-0" />
+                  <span>
+                    {t4(
+                      lang,
+                      'QR স্ক্যান করলে কী দেখাবে:',
+                      'When scanned, QR opens:',
+                      'स्कैन करने पर QR क्या दिखाएगा:',
+                      'Al escanear, el QR abre:'
+                    )}
+                  </span>
+                </div>
+                <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setQrMode('link')}
+                    className={`min-h-[30px] px-3 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                      qrMode === 'link'
+                        ? 'bg-navy-800 text-white shadow-xs'
+                        : 'text-slate-700 hover:text-slate-900'
+                    }`}
+                  >
+                    {t4(lang, 'ওয়েব লিংক', 'Web Link', 'वेब लिंक', 'Enlace web')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQrMode('text')}
+                    className={`min-h-[30px] px-3 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                      qrMode === 'text'
+                        ? 'bg-navy-800 text-white shadow-xs'
+                        : 'text-slate-700 hover:text-slate-900'
+                    }`}
+                  >
+                    {t4(lang, 'অফলাইন শুভেচ্ছা', 'Offline Wish', 'ऑफ़लाइन संदेश', 'Mensaje offline')}
+                  </button>
+                </div>
+                <p className="w-full text-[11px] text-slate-500">
+                  {qrMode === 'link'
+                    ? t4(
+                        lang,
+                        'যেকোনো ফোনের ক্যামেরা দিয়ে স্ক্যান করলে সরাসরি বয়স ও আপনার শুভেচ্ছা খুলে যাবে।',
+                        'Scanning with any phone camera opens this exact age & wish in the app.',
+                        'किसी भी फ़ोन कैमरे से स्कैन करने पर सीधे उम्र और शुभकामना खुल जाएगी।',
+                        'Al escanear con cualquier cámara se abrirá la edad y tu mensaje en la app.'
+                      )
+                    : t4(
+                        lang,
+                        'ইন্টারনেট ছাড়াই স্ক্যান করে নাম, বয়স ও শুভেচ্ছা বার্তা সাথে সাথে পড়া যাবে।',
+                        'Readable 100% offline — shows name, age & wish text inside any QR scanner.',
+                        'बिना इंटरनेट के भी किसी QR स्कैनर में नाम, आयु और शुभकामना पढ़ी जा सकती है।',
+                        'Se lee 100% sin conexión: muestra nombre, edad y mensaje en cualquier lector QR.'
+                      )}
+                </p>
+              </div>
             )}
-            <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={hideBrandFooter}
-                onChange={(e) => {
-                  if (e.target.checked && !premiumUnlocked) {
-                    void handleUnlockPremium();
-                    return;
-                  }
-                  setHideBrandFooter(e.target.checked);
-                }}
-                className="w-4 h-4 accent-navy-800 rounded"
-              />
-              {t(lang, 'ওয়াটারমার্ক ছাড়া (Clean PNG)', 'Hide watermark (Clean PNG)')}
-              {!premiumUnlocked && <Lock className="w-3 h-3 text-amber-600" />}
-            </label>
           </div>
         </div>
       </div>

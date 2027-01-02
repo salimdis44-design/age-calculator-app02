@@ -1,6 +1,81 @@
 import { AgeResult, Lang } from '../types';
 import { formatDisplayDate, formatNumber, getWeekdayName, t4, toLocalDigits } from './i18n';
 
+const FALLBACK_PUBLIC_APP_URL =
+  'https://ais-pre-zrpnych5ktddflkauggyne-36090556422.asia-east1.run.app';
+
+/**
+ * Return a publicly reachable web URL for QR codes and share sheets.
+ * Inside Capacitor Android APKs, `window.location.origin` is `https://localhost`,
+ * which is dead when scanned on another phone — so fall back to the live app URL.
+ */
+export function getPublicAppUrl(): string {
+  const envUrl = import.meta.env.VITE_PUBLIC_APP_URL as string | undefined;
+  if (envUrl && /^https?:\/\//i.test(envUrl.trim())) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    const origin = window.location.origin;
+    const isLocalHost =
+      /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$/i.test(origin) ||
+      /^capacitor:/i.test(origin) ||
+      /^file:/i.test(origin) ||
+      origin === 'null';
+    if (!isLocalHost && /^https?:\/\//i.test(origin)) {
+      return origin.replace(/\/+$/, '');
+    }
+  }
+  return FALLBACK_PUBLIC_APP_URL;
+}
+
+/**
+ * Reliable cross-platform PNG export for both web browsers and Capacitor Android WebView.
+ * Uses `toBlob` + Web Share API (`navigator.share({ files })`) with a DOM-attached
+ * `<a download>` fallback (raw `canvas.toDataURL` + detached click fails on Android WebView).
+ */
+export async function exportCanvasPng(
+  canvas: HTMLCanvasElement,
+  fileName: string,
+  title: string,
+  text?: string
+): Promise<'shared' | 'downloaded' | 'failed'> {
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/png')
+  );
+  if (!blob) return 'failed';
+
+  try {
+    const file = new File([blob], fileName, { type: 'image/png' });
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] }) &&
+      typeof navigator.share === 'function'
+    ) {
+      await navigator.share({ title, text, files: [file] });
+      return 'shared';
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return 'failed';
+    }
+  }
+
+  try {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return 'downloaded';
+  } catch {
+    return 'failed';
+  }
+}
+
 export function buildAgeShareText(
   result: AgeResult,
   lang: Lang,
@@ -198,7 +273,7 @@ export async function downloadAgeCardPng(
     ? personName
         .trim()
         .toLowerCase()
-        .replace(/[^a-z0-9\u0980-\u09ff]+/gi, '-')
+        .replace(/[^a-z0-9\u0900-\u097f\u0980-\u09ff]+/gi, '-')
         .replace(/^-+|-+$/g, '')
     : '';
   const fileName = safeSlug ? `boyosh-${safeSlug}.png` : 'boyosh-khata-age-card.png';

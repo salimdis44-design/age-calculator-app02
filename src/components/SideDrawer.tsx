@@ -53,7 +53,7 @@ import {
   toDateInputValue,
 } from '../utils/ageCalc';
 import { LANG_OPTIONS, formatCompactBirthday, t, t4, toLocalDigits } from '../utils/i18n';
-import { copyToClipboard } from '../utils/shareCard';
+import { copyToClipboard, getPublicAppUrl } from '../utils/shareCard';
 import { DateSelectorBar } from './DateSelectorBar';
 import { registerBackHandler } from '../utils/backNavigation';
 import appLogo from '../assets/images/app-logo.png';
@@ -189,12 +189,13 @@ export function SideDrawer({
   };
 
   const handleShareApp = async () => {
+    const appUrl = getPublicAppUrl();
     const text = t4(
       lang,
-      `বয়স ক্যালকুলেটর — নিখুঁত বয়স, তারিখ কনভার্টার, বিশ্ব সময়, অবসর ও কর্মদিবস এবং শুভেচ্ছা কার্ড তৈরি করুন: ${window.location.origin}`,
-      `Age Calculator — Exact age, multi-calendar converter, world clock, retirement planner, working days & greeting cards: ${window.location.origin}`,
-      `आयु कैलकुलेटर — सटीक आयु, कैलेंडर कन्वर्टर, विश्व समय, सेवानिवृत्ति व कार्य दिवस और ग्रीटिंग कार्ड: ${window.location.origin}`,
-      `Calculadora de Edad — Edad exacta, conversor de calendarios, hora mundial, jubilación, días hábiles y tarjetas: ${window.location.origin}`
+      `বয়স ক্যালকুলেটর — নিখুঁত বয়স, তারিখ কনভার্টার, বিশ্ব সময়, অবসর ও কর্মদিবস এবং শুভেচ্ছা কার্ড তৈরি করুন: ${appUrl}`,
+      `Age Calculator — Exact age, multi-calendar converter, world clock, retirement planner, working days & greeting cards: ${appUrl}`,
+      `आयु कैलकुलेटर — सटीक आयु, कैलेंडर कन्वर्टर, विश्व समय, सेवानिवृत्ति व कार्य दिवस और ग्रीटिंग कार्ड: ${appUrl}`,
+      `Calculadora de Edad — Edad exacta, conversor de calendarios, hora mundial, jubilación, días hábiles y tarjetas: ${appUrl}`
     );
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
